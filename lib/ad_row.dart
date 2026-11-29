@@ -123,11 +123,19 @@ class ProductImage extends StatelessWidget {
   }
 }
 
-// 45 → "٤٥ ر.س", 12.5 → "١٢٫٥ ر.س".
+// 45 → "٤٥ ر.س", 12.5 → "١٢٫٥ ر.س", 1230 → "١٬٢٣٠ ر.س".
 String arabicPrice(num price) {
+  final whole = '${price.truncate()}';
+  // A "٬" before every group of three digits, counted from the right.
+  var grouped = '';
+  for (var i = 0; i < whole.length; i++) {
+    final left = whole.length - i; // digits from here to the end
+    if (i > 0 && left % 3 == 0) grouped += '٬';
+    grouped += whole[i];
+  }
   final text = price == price.roundToDouble()
-      ? '${price.toInt()}'
-      : price.toStringAsFixed(2);
+      ? grouped
+      : '$grouped.${price.toStringAsFixed(2).split('.').last}';
   return '${arabicDigits(text).replaceAll('.', '٫')} ر.س';
 }
 
