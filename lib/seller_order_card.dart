@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'ad_row.dart';
 import 'branch_status.dart';
 import 'handover_dialog.dart';
+import 'order_review_box.dart';
 import 'order_status.dart';
 
 // One incoming order for the seller: number, branch, items (with the
 // branch's current stock on a new order), total, status, time left, and
 // the one next action: "قبول" / "رفض" on a new order, "تسليم الطلب" on
-// a paid one.
+// a paid one. A done order shows the customer's rating.
 class SellerOrderCard extends StatefulWidget {
   const SellerOrderCard({
     super.key,
@@ -118,6 +119,7 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
             CountdownLine(order: order, acceptWords: 'للقبول'),
             if (reason != null) Text(reason),
             if (status == 'pending') acceptButtons(),
+            if (status == 'done') OrderReviewBox(order: order),
             if (status == 'paid')
               Padding(
                 padding: const EdgeInsets.only(top: 12),

@@ -17,11 +17,7 @@ class StoreRatingCard extends StatefulWidget {
 }
 
 class _StoreRatingCardState extends State<StoreRatingCard> {
-  late final Future<Map?> _ratings = Supabase.instance.client
-      .from('store_ratings')
-      .select()
-      .eq('store_id', widget.storeId)
-      .maybeSingle();
+  late final Future<Map?> _ratings = loadStoreRatings(widget.storeId);
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +42,58 @@ class _StoreRatingCardState extends State<StoreRatingCard> {
                   CategoryBar(label: category[1], value: ratings[category[0]]),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// One store's row from the store_ratings view: review_count, overall and
+// the four averages. null = nobody has rated the store yet.
+Future<Map?> loadStoreRatings(String storeId) {
+  return Supabase.instance.client
+      .from('store_ratings')
+      .select()
+      .eq('store_id', storeId)
+      .maybeSingle();
+}
+
+// The short line on the map's branch sheet: "★ ٤٫٥ (تقييمان)". (A "·"
+// next to Arabic digits looks like the Arabic zero "٠".) Shows
+// nothing while loading, on an error, or when nobody has rated yet.
+class StoreRatingLine extends StatefulWidget {
+  const StoreRatingLine({super.key, required this.storeId});
+
+  final String storeId; // the branch owner's id
+
+  @override
+  State<StoreRatingLine> createState() => _StoreRatingLineState();
+}
+
+class _StoreRatingLineState extends State<StoreRatingLine> {
+  late final Future<Map?> _ratings = loadStoreRatings(widget.storeId);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map?>(
+      future: _ratings,
+      builder: (context, snapshot) {
+        final ratings = snapshot.data;
+        if (ratings == null) return const SizedBox.shrink();
+        final count = countText(ratings['review_count'], reviewWords);
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.star_rounded, color: starColor, size: 20),
+              const SizedBox(width: 4),
+              Text(
+                ratingText(ratings['overall']),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(' ($count)'),
+            ],
           ),
         );
       },

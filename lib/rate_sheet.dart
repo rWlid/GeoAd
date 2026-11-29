@@ -4,7 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'order_status.dart';
 import 'rating_stars.dart';
 
-// "قيّم تجربتك": four rows of stars and an optional comment. "إرسال
+// "قيّم تجربتك": four rows of stars for the store, one row for each
+// product or service in the order, and an optional comment. "إرسال
 // التقييم" works once every row has stars. Closes with true when saved.
 class RateSheet extends StatefulWidget {
   const RateSheet({super.key, required this.order});
@@ -17,6 +18,10 @@ class RateSheet extends StatefulWidget {
 
 class _RateSheetState extends State<RateSheet> {
   final _stars = {for (final c in ratingCategories) c[0]: 0}; // 0 = not yet
+  // The stars of each product in the order, by product id.
+  late final _itemStars = {
+    for (final item in widget.order['order_items']) item['product_id']: 0,
+  };
   final _comment = TextEditingController();
   bool _sending = false;
   String? _error; // the last error, shown above the button
@@ -27,7 +32,8 @@ class _RateSheetState extends State<RateSheet> {
     super.dispose();
   }
 
-  bool get allRated => !_stars.values.contains(0);
+  bool get allRated =>
+      !_stars.values.contains(0) && !_itemStars.values.contains(0);
 
   // Saves the rating through the database function, then closes.
   Future<void> sendRating() async {
@@ -39,6 +45,10 @@ class _RateSheetState extends State<RateSheet> {
           'the_order_id': widget.order['id'],
           ..._stars,
           'comment': _comment.text,
+          'items': [
+            for (final entry in _itemStars.entries)
+              {'product_id': entry.key, 'stars': entry.value},
+          ],
         },
       );
       if (mounted) Navigator.pop(context, true);
@@ -67,11 +77,21 @@ class _RateSheetState extends State<RateSheet> {
             Text('قيّم تجربتك', style: theme.textTheme.headlineSmall),
             Text('$store، ${orderNumber(widget.order)}'),
             const SizedBox(height: 16),
+            Text('المتجر', style: theme.textTheme.titleMedium),
             for (final category in ratingCategories)
               StarPicker(
                 label: category[1],
                 value: _stars[category[0]]!,
                 onChanged: (v) => setState(() => _stars[category[0]] = v),
+              ),
+            const SizedBox(height: 16),
+            Text('المنتجات', style: theme.textTheme.titleMedium),
+            for (final item in widget.order['order_items'])
+              StarPicker(
+                label: item['name'],
+                value: _itemStars[item['product_id']]!,
+                onChanged: (v) =>
+                    setState(() => _itemStars[item['product_id']] = v),
               ),
             const SizedBox(height: 16),
             TextField(
