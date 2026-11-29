@@ -6,9 +6,10 @@ import 'ad_row.dart';
 import 'branch_sheet.dart';
 import 'branch_status.dart';
 import 'order_screen.dart';
+import 'store_rating_card.dart';
 
 // The full store page for one branch: the same header as the sheet, the
-// address, every active offer here (no filters), then the opening hours
+// address, the store's ratings, every active offer here (no filters), then the opening hours
 // for a fixed branch. Uses the data the map already loaded.
 class StoreScreen extends StatelessWidget {
   const StoreScreen({
@@ -38,6 +39,10 @@ class StoreScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text(address),
           ],
+          const SizedBox(height: 24),
+          Text('التقييمات', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          StoreRatingCard(storeId: branch['owner']),
           const SizedBox(height: 24),
           Text(
             'العروض (${arabicDigits('${ads.length}')})',

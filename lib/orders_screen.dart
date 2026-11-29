@@ -93,7 +93,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
           .from('orders')
           // order_codes: the database gives the code to the customer only
           .select(
-            '*, order_items(*), order_codes(code), '
+            // reviews: only my own, so a done order shows if I rated it
+            '*, order_items(*), order_codes(code), reviews(order_id), '
             'locations(name, stores(business_name))',
           )
           .order('created_at', ascending: false);
