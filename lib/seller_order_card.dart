@@ -93,6 +93,7 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
     final theme = Theme.of(context);
     final order = widget.order;
     final status = currentStatus(order);
+    final reason = endReason(order, status, true); // why it ended
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -115,6 +116,7 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             CountdownLine(order: order, acceptWords: 'للقبول'),
+            if (reason != null) Text(reason),
             if (status == 'pending') acceptButtons(),
             if (status == 'paid')
               Padding(

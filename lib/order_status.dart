@@ -56,6 +56,26 @@ String sellerStatusText(String status) {
   }
 }
 
+// Why an order ended without pickup, in one line, or null. An expired
+// order with no pay_by: the seller didn't accept in time; with pay_by:
+// the customer didn't pay in time. A cancelled one: the customer's note.
+String? endReason(Map order, String status, bool isSeller) {
+  if (status == 'expired' && order['pay_by'] == null) {
+    return isSeller
+        ? 'لم تقبل الطلب خلال ٥ دقائق'
+        : 'لم يقبل المتجر الطلب خلال ٥ دقائق';
+  }
+  if (status == 'expired') {
+    return isSeller
+        ? 'لم يدفع العميل خلال ٥ دقائق'
+        : 'لم يتم الدفع خلال ٥ دقائق';
+  }
+  if (status == 'cancelled' && order['cancel_note'] != null) {
+    return 'سبب الإلغاء: ${order['cancel_note']}';
+  }
+  return null;
+}
+
 // The seller's five boxes: key, title, and the line when it's empty.
 const sellerBoxes = [
   ['new', 'جديدة', 'لا توجد طلبات جديدة'],
