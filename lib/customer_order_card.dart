@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ad_row.dart';
 import 'branch_status.dart';
+import 'cancel_dialog.dart';
 import 'order_status.dart';
 import 'pay_sheet.dart';
 
@@ -25,28 +26,24 @@ class CustomerOrderCard extends StatefulWidget {
 class _CustomerOrderCardState extends State<CustomerOrderCard> {
   bool _busy = false; // true while an action is being sent
 
-  // Asks first, then cancels. A paid order gets its money back.
+  // Asks first (with an optional reason), then cancels. A paid order
+  // gets its money back.
   Future<void> cancelOrder() async {
-    final wasPaid = widget.order['status'] == 'paid';
-    final sure = await showDialog<bool>(
+    final note = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('هل تريد إلغاء الطلب؟'),
-        content: wasPaid ? const Text('سيُعاد المبلغ إليك') : null,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('تراجع'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('إلغاء الطلب'),
-          ),
-        ],
-      ),
+      builder: (_) => CancelDialog(wasPaid: widget.order['status'] == 'paid'),
     );
-    if (sure != true || !mounted) return;
-    await runAction('cancel_order', 'تم إلغاء الطلب');
+    if (note == null || !mounted) return; // null = "تراجع"
+    setState(() => _busy = true);
+    final error = await callOrderFunction('cancel_order', {
+      'the_order_id': widget.order['id'],
+      'note': note,
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error ?? 'تم إلغاء الطلب')));
+    widget.onChanged();
   }
 
   // Opens the pay sheet. After paying, the list reloads and the card
@@ -62,25 +59,12 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
     widget.onChanged();
   }
 
-  // Calls one database function for this order, shows the result, and
-  // reloads the list.
-  Future<void> runAction(String function, String doneText) async {
-    setState(() => _busy = true);
-    final error = await callOrderFunction(function, {
-      'the_order_id': widget.order['id'],
-    });
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(error ?? doneText)));
-    widget.onChanged();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final order = widget.order;
     final status = currentStatus(order);
+    final reason = endReason(order, status, false); // why it ended
     final branch = order['locations'];
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -110,6 +94,7 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
               ProgressLine(step: stepOf(status)),
             ],
             CountdownLine(order: order, acceptWords: 'لقبول المتجر'),
+            if (reason != null) Text(reason),
             if (status == 'accepted') payButton(),
             if (status == 'paid') ...codeBox(theme),
             if (status == 'done')
