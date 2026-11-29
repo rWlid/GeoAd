@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'ad_row.dart';
 import 'branches_screen.dart';
 import 'driver_card.dart';
+import 'home_screen.dart';
 import 'my_products_screen.dart';
+import 'order_status.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -62,6 +65,7 @@ class _AccountScreenState extends State<AccountScreen> {
               // Products and branches are for store accounts only.
               if (isBusiness) ...[
                 const SizedBox(height: 8),
+                const BalanceCard(),
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.inventory_2),
@@ -95,6 +99,81 @@ class _AccountScreenState extends State<AccountScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+// "رصيدي": the store's balance (money released to it at handover) and the
+// money still held for it. Summed from the orders of my branches, so it
+// can never go out of sync. Reloads each time "حسابي" is opened.
+class BalanceCard extends StatefulWidget {
+  const BalanceCard({super.key});
+
+  @override
+  State<BalanceCard> createState() => _BalanceCardState();
+}
+
+class _BalanceCardState extends State<BalanceCard> {
+  final _db = Supabase.instance.client;
+  List _orders = [];
+
+  @override
+  void initState() {
+    super.initState();
+    loadBalance();
+    homeTab.addListener(onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    homeTab.removeListener(onTabChanged);
+    super.dispose();
+  }
+
+  // Opening "حسابي" (tab 0) reloads the balance.
+  void onTabChanged() {
+    if (homeTab.value == 0) loadBalance();
+  }
+
+  // My branches' orders that are paid or handed over. Orders where I am
+  // the customer are left out.
+  Future<void> loadBalance() async {
+    try {
+      final rows = await _db
+          .from('orders')
+          .select('total, escrow')
+          .neq('customer', _db.auth.currentUser!.id)
+          .inFilter('escrow', ['held', 'released']);
+      if (!mounted) return;
+      setState(() => _orders = rows);
+    } catch (_) {
+      // Keep the last numbers; the next opening tries again.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final held = escrowSum(_orders, 'held');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('رصيدي'),
+            Text(
+              arabicPrice(escrowSum(_orders, 'released')),
+              style: theme.textTheme.headlineMedium,
+            ),
+            if (held > 0)
+              Text(
+                'محجوز لك ${arabicPrice(held)}، يصلك بعد التسليم',
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              ),
+          ],
+        ),
       ),
     );
   }

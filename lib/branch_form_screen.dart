@@ -72,9 +72,9 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
     super.dispose();
   }
 
-  // Checks a phone field: 10 digits starting with 05.
+  // Checks a phone field: 10 digits starting with 05 (Arabic digits too).
   String? phoneError(String? value) {
-    return RegExp(r'^05\d{8}$').hasMatch(value!.trim())
+    return RegExp(r'^05[0-9]{8}$').hasMatch(latinDigits(value!.trim()))
         ? null
         : 'الرقم ١٠ أرقام ويبدأ بـ 05';
   }
@@ -138,7 +138,7 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
     if (!fieldsOk || _showPlaceError) return;
 
     // A new driver number is confirmed with the code sent to the driver.
-    final driverPhone = _driverPhone.text.trim();
+    final driverPhone = latinDigits(_driverPhone.text.trim());
     if (!_isFixed && driverPhone != widget.branch?['driver_phone']) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -155,7 +155,7 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
         'address': _address.text.trim(),
       };
       if (_isFixed) {
-        data['phone'] = _phone.text.trim();
+        data['phone'] = latinDigits(_phone.text.trim());
         data['lat'] = _place!.latitude;
         data['lng'] = _place!.longitude;
       } else {
@@ -462,22 +462,12 @@ class _DayHoursRow extends StatelessWidget {
             child: isOpen
                 ? Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => onPick(true),
-                          child: Text(opens.format(context)),
-                        ),
-                      ),
+                      Expanded(child: timeButton(context, opens, true)),
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 4),
                         child: Text('–'),
                       ),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => onPick(false),
-                          child: Text(closes.format(context)),
-                        ),
-                      ),
+                      Expanded(child: timeButton(context, closes, false)),
                     ],
                   )
                 : Text(
@@ -489,6 +479,21 @@ class _DayHoursRow extends StatelessWidget {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  // One time button, e.g. "١٠:٠٠ م": Arabic digits, always on one line
+  // (small side padding, and the text shrinks a little if it must).
+  Widget timeButton(BuildContext context, TimeOfDay time, bool isOpening) {
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+      ),
+      onPressed: () => onPick(isOpening),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(arabicDigits(time.format(context)), maxLines: 1),
       ),
     );
   }
