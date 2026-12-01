@@ -5,6 +5,7 @@ import 'ad_details_screen.dart';
 import 'ad_row.dart';
 import 'branch_status.dart';
 import 'map_filters.dart';
+import 'store_rating_card.dart';
 import 'store_screen.dart';
 
 // Opens a branch's quick-look sheet at 45% height; drag it up to 90%.
@@ -33,7 +34,7 @@ void showBranchSheet(
   );
 }
 
-// The quick look at one branch: the store, "زيارة المتجر", then the
+// The quick look at one branch: the store, its rating, "زيارة المتجر", then the
 // matching offers, and on demand the store's other offers.
 class BranchSheet extends StatefulWidget {
   const BranchSheet({
@@ -94,6 +95,7 @@ class _BranchSheetState extends State<BranchSheet> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
         BranchHeader(branch: widget.branch, myPosition: widget.myPosition),
+        StoreRatingLine(storeId: widget.branch['owner']),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: openStore,

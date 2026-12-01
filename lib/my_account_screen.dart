@@ -6,6 +6,7 @@ import 'branches_screen.dart';
 import 'driver_card.dart';
 import 'home_screen.dart';
 import 'my_products_screen.dart';
+import 'store_rating_card.dart';
 import 'order_status.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -66,6 +67,17 @@ class _AccountScreenState extends State<AccountScreen> {
               if (isBusiness) ...[
                 const SizedBox(height: 8),
                 const BalanceCard(),
+                const SizedBox(height: 8),
+                // What customers rated my store, the same card as my store page.
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 8, 4, 8),
+                  child: Text(
+                    'تقييماتي',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                StoreRatingCard(storeId: _db.auth.currentUser!.id),
+                const SizedBox(height: 8),
                 Card(
                   child: ListTile(
                     leading: const Icon(Icons.inventory_2),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'ad_row.dart';
 import 'branch_status.dart';
 import 'order_screen.dart';
+import 'product_rating_line.dart';
 
 // One offer in full: the store and branch, the description, then every
 // product with its photo, price and whether this branch has it now.
@@ -58,7 +59,7 @@ class AdDetailsScreen extends StatelessWidget {
   }
 }
 
-// One product: photo (if any), name, "خدمة" tag, price, and
+// One product: photo (if any), name, "خدمة" tag, its rating, price, and
 // "متوفر" / "غير متوفر" at this branch.
 class ProductCard extends StatelessWidget {
   const ProductCard({super.key, required this.product, required this.branchId});
@@ -92,6 +93,7 @@ class ProductCard extends StatelessWidget {
                 if (product['is_service'] == true) serviceTag(theme),
               ],
             ),
+            ProductRatingLine(productId: product['id']),
             const SizedBox(height: 4),
             Row(
               children: [
