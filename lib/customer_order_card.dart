@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'ad_row.dart';
 import 'branch_status.dart';
 import 'cancel_dialog.dart';
+import 'order_rating_box.dart';
 import 'order_status.dart';
 import 'pay_sheet.dart';
 
 // One of my orders in "طلباتي": store, number, items, total, status, the
 // 4-step progress line, the time left, and the next step: "ادفع" when
-// accepted, the handover code when paid, and "إلغاء الطلب".
+// accepted, the handover code when paid, "قيّم المتجر" when picked up,
+// and "إلغاء الطلب".
 class CustomerOrderCard extends StatefulWidget {
   const CustomerOrderCard({
     super.key,
@@ -97,8 +99,10 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
             if (reason != null) Text(reason),
             if (status == 'accepted') payButton(),
             if (status == 'paid') ...codeBox(theme),
-            if (status == 'done')
+            if (status == 'done') ...[
               const Text('تم الاستلام، حُوّل المبلغ للمتجر'),
+              OrderRatingBox(order: order, onRated: widget.onChanged),
+            ],
             if (status == 'cancelled' && order['escrow'] == 'refunded')
               const Text('أُعيد المبلغ إليك'),
             if (status == 'pending' || status == 'accepted' || status == 'paid')
