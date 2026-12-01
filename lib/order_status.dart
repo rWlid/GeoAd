@@ -235,6 +235,7 @@ String errorText(Object error) {
     'expired': 'انتهت المهلة',
     'wrong_status': 'لم يعد هذا الإجراء متاحًا',
     'wrong_code': 'الرمز غير صحيح',
+    'already_rated': 'قيّمت هذا الطلب من قبل',
     'not_allowed': 'غير مسموح',
   };
   return lines[error.message] ?? 'تعذّر الاتصال، حاول مرة أخرى';
