@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ad_row.dart';
 import 'branch_status.dart';
+import 'order_screen.dart';
 
 // One offer in full: the store and branch, the description, then every
 // product with its photo, price and whether this branch has it now.
@@ -34,6 +35,24 @@ class AdDetailsScreen extends StatelessWidget {
           for (final product in ad['products'])
             ProductCard(product: product, branchId: branch['id']),
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            // The same order screen, with this offer's products on top.
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OrderScreen(branch: branch, firstAd: ad),
+              ),
+            ),
+            child: const Text('اطلب'),
+          ),
+        ),
       ),
     );
   }

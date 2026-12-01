@@ -99,6 +99,18 @@ String arabicDigits(String text) {
   return result;
 }
 
+// The other way: turns ٠-٩ into 0-9, for numbers the user types
+// ("٠٥٥١٢٣٤٥٦٧" → "0551234567"). The database only accepts 0-9.
+String latinDigits(String text) {
+  const digits = '٠١٢٣٤٥٦٧٨٩';
+  var result = '';
+  for (final char in text.split('')) {
+    final index = digits.indexOf(char);
+    result += index == -1 ? char : '$index';
+  }
+  return result;
+}
+
 // A branch's place on the map.
 LatLng positionOf(Map branch) => LatLng(
   (branch['lat'] as num).toDouble(),

@@ -5,6 +5,7 @@ import 'ad_details_screen.dart';
 import 'ad_row.dart';
 import 'branch_sheet.dart';
 import 'branch_status.dart';
+import 'order_screen.dart';
 
 // The full store page for one branch: the same header as the sheet, the
 // address, every active offer here (no filters), then the opening hours
@@ -56,6 +57,22 @@ class StoreScreen extends StatelessWidget {
             for (var day = 0; day < 7; day++) hoursLine(context, day),
           ],
         ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            icon: const Icon(Icons.shopping_bag),
+            label: const Text('اطلب من هذا الفرع'),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => OrderScreen(branch: branch)),
+            ),
+          ),
+        ),
       ),
     );
   }
