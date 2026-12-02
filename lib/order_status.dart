@@ -237,15 +237,27 @@ String errorText(Object error) {
     'wrong_code': 'الرمز غير صحيح',
     'already_rated': 'قيّمت هذا الطلب من قبل',
     'not_allowed': 'غير مسموح',
+    // messages (see the messages migration)
+    'not_seller': 'لا يمكن مراسلة هذا الحساب',
+    'chat_exists': 'لديك محادثة مع هذا المتجر',
+    'not_accepted': 'بانتظار قبول المتجر',
+    'chat_blocked': 'المحادثة محظورة',
+    'chat_deleted': 'حُذفت المحادثة',
+    'empty_message': 'اكتب رسالة أولًا',
   };
   return lines[error.message] ?? 'تعذّر الاتصال، حاول مرة أخرى';
 }
 
-// An icon with one line, for an empty list.
+// An icon with a centered text, for an empty list.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.text});
+  const EmptyState({
+    super.key,
+    required this.text,
+    this.icon = Icons.receipt_long,
+  });
 
   final String text;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -254,9 +266,13 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.receipt_long, size: 48, color: color),
+          Icon(icon, size: 48, color: color),
           const SizedBox(height: 12),
-          Text(text, style: TextStyle(color: color)),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: color),
+          ),
         ],
       ),
     );
