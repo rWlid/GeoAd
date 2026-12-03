@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ad_row.dart';
 import 'branch_status.dart';
+import 'dispute_sheet.dart';
 import 'handover_dialog.dart';
 import 'order_review_box.dart';
 import 'order_status.dart';
@@ -9,7 +10,9 @@ import 'order_status.dart';
 // One incoming order for the seller: number, branch, items (with the
 // branch's current stock on a new order), total, status, time left, and
 // the one next action: "قبول" / "رفض" on a new order, "تسليم الطلب" on
-// a paid one. A done order shows the customer's rating.
+// a paid one. A done order shows the customer's rating. While the
+// customer's dispute is open, handover is hidden (the database refuses it
+// too) and the card says why; after, it shows the admin's decision.
 class SellerOrderCard extends StatefulWidget {
   const SellerOrderCard({
     super.key,
@@ -95,6 +98,8 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
     final order = widget.order;
     final status = currentStatus(order);
     final reason = endReason(order, status, true); // why it ended
+    final dispute = disputeOf(order);
+    final inDispute = dispute != null && dispute['status'] == 'open';
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -113,14 +118,18 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
             ),
             const SizedBox(height: 12),
             Text(
-              sellerStatusText(status),
+              sellerStatusText(
+                status,
+                byAdmin: dispute?['status'] == 'refunded',
+              ),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             CountdownLine(order: order, acceptWords: 'للقبول'),
             if (reason != null) Text(reason),
             if (status == 'pending') acceptButtons(),
+            if (dispute != null) DisputeLine(dispute: dispute, isSeller: true),
             if (status == 'done') OrderReviewBox(order: order),
-            if (status == 'paid')
+            if (status == 'paid' && !inDispute)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: FilledButton(

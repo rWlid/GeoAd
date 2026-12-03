@@ -41,7 +41,8 @@ void showOrder(int orderId) {
 
 // The five tabs (the map opens first). Every 5 seconds it checks my
 // unread notifications and messages: it updates the badges, and a new
-// one pops up as a short banner at the top, whatever tab is open.
+// one pops up as a short banner at the top, whatever tab is open. It
+// also signs me out if the admin blocked me.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -66,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       checkNotifications();
       checkMessages();
+      checkBlocked();
     });
   }
 
@@ -74,6 +76,21 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkTimer?.cancel();
     _bannerTimer?.cancel();
     super.dispose();
+  }
+
+  // Did the admin block me? Then sign out; the gate in main.dart shows
+  // the blocked screen when I sign in again.
+  Future<void> checkBlocked() async {
+    try {
+      final row = await _db
+          .from('blocked_users')
+          .select('user_id')
+          .eq('user_id', _db.auth.currentUser!.id)
+          .maybeSingle();
+      if (row != null) await _db.auth.signOut();
+    } catch (_) {
+      // No connection: the next check tries again.
+    }
   }
 
   // Loads my unread notifications, newest first. On the first check
