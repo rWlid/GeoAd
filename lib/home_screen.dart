@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'branch_status.dart';
+import 'chat_screen.dart';
+import 'chat_widgets.dart';
+import 'chats_screen.dart';
 import 'my_account_screen.dart';
 import 'map_screen.dart';
 import 'my_ads_screen.dart';
@@ -14,6 +17,7 @@ import 'orders_screen.dart';
 // switch tabs, e.g. the order screen opens "الطلبات" after placing.
 final homeTab = ValueNotifier<int>(1);
 const ordersTab = 2;
+const messagesTab = 3;
 
 // How many notifications I haven't read: the red badge on "الطلبات" and
 // on the bell. The notifications screen sets it to 0.
@@ -23,15 +27,21 @@ final unreadCount = ValueNotifier<int>(0);
 // The orders screen opens that order's box, then sets it back to null.
 final openOrderId = ValueNotifier<int?>(null);
 
+// How many chats have new messages for me: the red badge on "الرسائل".
+final unreadChats = ValueNotifier<int>(0);
+
+// The chat on screen now (set by the chat screen): no banner for it.
+final openChatId = ValueNotifier<int?>(null);
+
 // Opens "الطلبات" on one order.
 void showOrder(int orderId) {
   homeTab.value = ordersTab;
   openOrderId.value = orderId;
 }
 
-// The four tabs (the map opens first). Every 5 seconds it checks my
-// unread notifications: it updates the badge, and a new one pops up as
-// a short banner at the top, whatever tab is open.
+// The five tabs (the map opens first). Every 5 seconds it checks my
+// unread notifications and messages: it updates the badges, and a new
+// one pops up as a short banner at the top, whatever tab is open.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -42,7 +52,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _db = Supabase.instance.client;
   int? _lastId; // the newest notification already seen; null = first check
-  Map? _banner; // the notification in the banner; null = no banner
+  int? _lastMessageId; // the same for messages (0 = none unread)
+  String? _bannerText; // null = no banner
+  VoidCallback? _bannerAction; // what "عرض" does
   Timer? _checkTimer;
   Timer? _bannerTimer; // hides the banner after 5 seconds
 
@@ -50,10 +62,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     checkNotifications();
-    _checkTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => checkNotifications(),
-    );
+    checkMessages();
+    _checkTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      checkNotifications();
+      checkMessages();
+    });
   }
 
   @override
@@ -75,29 +88,106 @@ class _HomeScreenState extends State<HomeScreen> {
           .order('id', ascending: false);
       if (!mounted) return;
       unreadCount.value = rows.length;
-      if (rows.isEmpty) return;
+      if (rows.isEmpty) {
+        _lastId ??= 0; // first check done, nothing unread
+        return;
+      }
       final newest = rows.first;
-      if (_lastId != null && newest['id'] > _lastId) showBanner(newest);
+      if (_lastId != null && newest['id'] > _lastId) {
+        showBanner(textOf(newest), () => showOrder(newest['orders']['id']));
+      }
       if (_lastId == null || newest['id'] > _lastId) _lastId = newest['id'];
     } catch (_) {
       // No connection: the next check tries again.
     }
   }
 
-  // Shows the banner for 5 seconds (or until swiped up).
-  void showBanner(Map notification) {
-    setState(() => _banner = notification);
+  // Loads the unread messages sent to me, newest first (not in muted
+  // or blocked chats). The badge counts their chats. On the first check nothing pops up; after that, a newer
+  // one shows as the banner, unless that chat is open on screen.
+  Future<void> checkMessages() async {
+    try {
+      final allRows = await _db
+          .from('messages')
+          .select('id, chat_id, kind, body, chats(*)')
+          .eq('is_read', false)
+          .neq('sender', _db.auth.currentUser!.id)
+          .order('id', ascending: false);
+      if (!mounted) return;
+      // Muted and blocked chats: no badge and no banner.
+      final rows = [
+        for (final row in allRows)
+          if (!isMuted(row['chats']) && row['chats']['status'] != 'blocked')
+            row,
+      ];
+      final chatIds = <dynamic>{};
+      for (final row in rows) {
+        chatIds.add(row['chat_id']);
+      }
+      unreadChats.value = chatIds.length;
+      if (rows.isEmpty) {
+        _lastMessageId ??= 0; // first check done, nothing unread
+        return;
+      }
+      final newest = rows.first;
+      final isNewer = _lastMessageId != null && newest['id'] > _lastMessageId;
+      if (isNewer && newest['chat_id'] != openChatId.value) {
+        showBanner(messageText(newest), () => openChat(newest['chats']));
+      }
+      if (_lastMessageId == null || newest['id'] > _lastMessageId) {
+        _lastMessageId = newest['id'];
+      }
+    } catch (_) {
+      // No connection: the next check tries again.
+    }
+  }
+
+  // The banner text for a new message: an accept, a request, or
+  // "name: the first 40 characters".
+  String messageText(Map message) {
+    final chat = message['chats'];
+    if (message['kind'] == 'accepted') {
+      return 'قبل ${chat['store_name']} طلب المراسلة';
+    }
+    if (chat['status'] == 'request') return 'مشتري أرسل لك طلب مراسلة';
+    final name = chatName(chat);
+    String body = message['body'];
+    if (body.length > 40) body = '${body.substring(0, 40)}…';
+    return '$name: $body';
+  }
+
+  // Opens one chat on top of the tabs (from the banner).
+  void openChat(Map chat) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatScreen(
+          chatId: chat['id'],
+          sellerId: chat['seller'],
+          otherName: chatName(chat),
+        ),
+      ),
+    );
+  }
+
+  // Shows the banner for 5 seconds (or until swiped up). [action] is
+  // what "عرض" does.
+  void showBanner(String text, VoidCallback action) {
+    setState(() {
+      _bannerText = text;
+      _bannerAction = action;
+    });
     _bannerTimer?.cancel();
     _bannerTimer = Timer(
       const Duration(seconds: 5),
-      () => setState(() => _banner = null),
+      () => setState(() => _bannerText = null),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([homeTab, unreadCount]),
+      listenable: Listenable.merge([homeTab, unreadCount, unreadChats]),
       builder: (context, _) => Scaffold(
         body: Stack(
           children: [
@@ -107,10 +197,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 AccountScreen(),
                 MapScreen(),
                 OrdersScreen(),
+                ChatsScreen(),
                 MyAdsScreen(),
               ],
             ),
-            if (_banner != null) banner(),
+            if (_bannerText != null) banner(),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -133,6 +224,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               label: 'الطلبات',
             ),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: unreadChats.value > 0,
+                label: Text(arabicDigits('${unreadChats.value}')),
+                child: const Icon(Icons.chat_bubble_outline),
+              ),
+              label: 'الرسائل',
+            ),
             const NavigationDestination(
               icon: Icon(Icons.campaign),
               label: 'إعلاناتي',
@@ -143,26 +242,25 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // The banner at the top: the new step's text and "عرض", which opens
-  // that order in "الطلبات". Swiping it up closes it.
+  // The banner at the top: the text and "عرض", which opens that order or
+  // chat. Swiping it up closes it.
   Widget banner() {
-    final notification = _banner!;
     return SafeArea(
       child: Dismissible(
-        key: ValueKey(notification['id']),
+        key: ValueKey(_bannerText),
         direction: DismissDirection.up,
-        onDismissed: (_) => setState(() => _banner = null),
+        onDismissed: (_) => setState(() => _bannerText = null),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Card(
             elevation: 6,
             child: ListTile(
               leading: const Icon(Icons.notifications),
-              title: Text(textOf(notification)),
+              title: Text(_bannerText!),
               trailing: TextButton(
                 onPressed: () {
-                  setState(() => _banner = null);
-                  showOrder(notification['orders']['id']);
+                  setState(() => _bannerText = null);
+                  _bannerAction!();
                 },
                 child: const Text('عرض'),
               ),

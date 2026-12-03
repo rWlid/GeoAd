@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'ad_details_screen.dart';
 import 'ad_row.dart';
 import 'branch_sheet.dart';
 import 'branch_status.dart';
+import 'chat_screen.dart';
 import 'order_screen.dart';
+import 'order_status.dart';
 import 'store_rating_card.dart';
 
 // The full store page for one branch: the same header as the sheet, the
@@ -24,6 +27,7 @@ class StoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final myId = Supabase.instance.client.auth.currentUser!.id;
     final address = branch['address'] as String?;
     final ads = [
       for (final ad in branch['ads'])
@@ -66,16 +70,28 @@ class StoreScreen extends StatelessWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            icon: const Icon(Icons.shopping_bag),
-            label: const Text('اطلب من هذا الفرع'),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => OrderScreen(branch: branch)),
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // not on my own store
+              if (branch['owner'] != myId) ...[
+                MessageStoreButton(branch: branch),
+                const SizedBox(height: 8),
+              ],
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                icon: const Icon(Icons.shopping_bag),
+                label: const Text('اطلب من هذا الفرع'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => OrderScreen(branch: branch),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -115,6 +131,71 @@ class StoreScreen extends StatelessWidget {
           Text(text),
         ],
       ),
+    );
+  }
+}
+
+// "راسل المتجر": opens my chat with this store, the existing one if there
+// is one (even a blocked one), else an empty chat for my first message.
+// It is off with a spinner while it looks, so a double tap opens one chat.
+class MessageStoreButton extends StatefulWidget {
+  const MessageStoreButton({super.key, required this.branch});
+
+  final Map branch;
+
+  @override
+  State<MessageStoreButton> createState() => _MessageStoreButtonState();
+}
+
+class _MessageStoreButtonState extends State<MessageStoreButton> {
+  final _db = Supabase.instance.client;
+  bool _loading = false;
+
+  // Looks for my chat with this store, then opens the chat screen.
+  Future<void> openChat() async {
+    setState(() => _loading = true);
+    Map? chat;
+    try {
+      chat = await _db
+          .from('chats')
+          .select('id')
+          .eq('seller', widget.branch['owner'])
+          .eq('customer', _db.auth.currentUser!.id)
+          .maybeSingle();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(errorText(e))));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _loading = false);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatScreen(
+          chatId: chat?['id'],
+          sellerId: widget.branch['owner'],
+          otherName: widget.branch['stores']?['business_name'] ?? 'المتجر',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      icon: _loading
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.chat_bubble_outline),
+      label: const Text('راسل المتجر'),
+      onPressed: _loading ? null : openChat,
     );
   }
 }
