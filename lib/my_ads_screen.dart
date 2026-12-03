@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'ad_form_screen.dart';
+import 'admin_widgets.dart';
 import 'branch_status.dart';
 
 // The store owner's ads, newest first. Each card has an on/off switch
@@ -17,6 +18,7 @@ class MyAdsScreen extends StatefulWidget {
 class _MyAdsScreenState extends State<MyAdsScreen> {
   final _db = Supabase.instance.client;
   List<Map<String, dynamic>>? _ads; // null = still loading
+  Set<int> _hiddenIds = {}; // my ads the admin hid
   bool _isBusiness = true;
   String? _error;
 
@@ -44,10 +46,13 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
           )
           .eq('owner', userId)
           .order('created_at', ascending: false);
+      // the admin's hidden ads (I can read only the rows of my own ads)
+      final hidden = await _db.from('hidden_ads').select('ad_id');
       if (!mounted) return;
       setState(() {
         _isBusiness = profile['is_business'] as bool;
         _ads = rows;
+        _hiddenIds = {for (final row in hidden) row['ad_id'] as int};
         _error = null;
       });
     } catch (_) {
@@ -209,6 +214,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
               secondaryBackground: const _SwipeBackground(isDelete: false),
               child: _AdCard(
                 ad: ad,
+                isHidden: _hiddenIds.contains(ad['id']),
                 onTap: () => openForm(ad),
                 onChanged: (value) => setActive(ad, value),
               ),
@@ -220,15 +226,19 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
 }
 
 // One ad: title, product count, branch names (tap to edit), and the on/off
-// switch with a line saying whether customers can see it right now.
+// switch with a line saying whether customers can see it right now. An ad
+// the admin hid gets a red "أخفته الإدارة" and stays hidden, whatever the
+// switch says, until the admin shows it.
 class _AdCard extends StatelessWidget {
   const _AdCard({
     required this.ad,
+    required this.isHidden,
     required this.onTap,
     required this.onChanged,
   });
 
   final Map<String, dynamic> ad;
+  final bool isHidden;
   final VoidCallback onTap;
   final ValueChanged<bool> onChanged;
 
@@ -246,7 +256,9 @@ class _AdCard extends StatelessWidget {
     }
 
     final String status;
-    if (!isActive) {
+    if (isHidden) {
+      status = 'لا يظهر للعملاء حتى تُظهره الإدارة';
+    } else if (!isActive) {
       status = 'متوقف';
     } else if (visibleCount == 0) {
       status = 'غير ظاهر الآن: الفرع المتنقل لا يشارك موقعه';
@@ -268,7 +280,21 @@ class _AdCard extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.campaign),
-              title: Text(ad['title'], style: theme.textTheme.titleMedium),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      ad['title'],
+                      style: theme.textTheme.titleMedium,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (isHidden) ...[
+                    const SizedBox(width: 8),
+                    const RedLabel('أخفته الإدارة'),
+                  ],
+                ],
+              ),
               subtitle: Text(
                 '${productCount == 1 ? 'منتج واحد' : '$productCount منتجات'}'
                 ' · ${[for (final b in branches) b['name']].join('، ')}',
@@ -281,7 +307,7 @@ class _AdCard extends StatelessWidget {
             SwitchListTile(
               title: const Text('ظاهر على الخريطة'),
               subtitle: StatusLabel(
-                isActive: isActive && visibleCount > 0,
+                isActive: isActive && visibleCount > 0 && !isHidden,
                 text: status,
               ),
               value: isActive,
