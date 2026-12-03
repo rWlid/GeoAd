@@ -23,6 +23,15 @@ String textOf(Map notification) {
   );
 }
 
+// "الآن", "قبل ٢ د", "قبل ٣ س", "قبل ٤ ي". Used by notifications and chats.
+String timeAgo(String createdAt) {
+  final ago = DateTime.now().difference(DateTime.parse(createdAt));
+  if (ago.inMinutes < 1) return 'الآن';
+  if (ago.inHours < 1) return 'قبل ${arabicDigits('${ago.inMinutes}')} د';
+  if (ago.inDays < 1) return 'قبل ${arabicDigits('${ago.inHours}')} س';
+  return 'قبل ${arabicDigits('${ago.inDays}')} ي';
+}
+
 // The bell in the "الطلبات" app bar, with my unread count. Opens
 // "التنبيهات".
 class NotificationsBell extends StatelessWidget {
@@ -145,14 +154,5 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       default: // rejected, cancelled
         return Icons.cancel;
     }
-  }
-
-  // "الآن", "قبل ٢ د", "قبل ٣ س", "قبل ٤ ي".
-  String timeAgo(String createdAt) {
-    final ago = DateTime.now().difference(DateTime.parse(createdAt));
-    if (ago.inMinutes < 1) return 'الآن';
-    if (ago.inHours < 1) return 'قبل ${arabicDigits('${ago.inMinutes}')} د';
-    if (ago.inDays < 1) return 'قبل ${arabicDigits('${ago.inHours}')} س';
-    return 'قبل ${arabicDigits('${ago.inDays}')} ي';
   }
 }

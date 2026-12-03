@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'branch_status.dart';
 import 'otp_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -20,7 +21,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   void _sendCode() {
-    final phone = _phone.text.trim();
+    final phone = latinDigits(_phone.text.trim()); // ٠٥ → 05
     // 05 then 8 digits
     if (!RegExp(r'^05\d{8}$').hasMatch(phone)) {
       ScaffoldMessenger.of(context)
@@ -35,7 +36,8 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('تسجيل الدخول'), centerTitle: true),
-      body: Padding(
+      // scrolls, so the open keyboard never makes it overflow
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
@@ -43,7 +45,10 @@ class _SignInScreenState extends State<SignInScreen> {
               controller: _phone,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [
+                // 0-9 and the Arabic digits ٠-٩
+                FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩]')),
+              ],
               maxLength: 10,
               decoration: const InputDecoration(
                 labelText: 'رقم الجوال',

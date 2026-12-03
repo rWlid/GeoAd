@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'branch_status.dart';
 
 // Fake OTP
 const fakeCode = '1234';
@@ -24,7 +27,7 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   Future<void> _verify() async {
-    if (_code.text.trim() != fakeCode) {
+    if (latinDigits(_code.text.trim()) != fakeCode) { // ١٢٣٤ → 1234
       _showError('الرمز غير صحيح. استخدم $fakeCode');
       return;
     }
@@ -91,6 +94,10 @@ class _OtpScreenState extends State<OtpScreen> {
             TextField(
               controller: _code,
               keyboardType: TextInputType.number,
+              inputFormatters: [
+                // 0-9 and the Arabic digits ٠-٩
+                FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩]')),
+              ],
               maxLength: 4,
               decoration: const InputDecoration(labelText: 'الرمز'),
             ),
