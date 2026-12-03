@@ -36,8 +36,9 @@ String customerStatusText(String status) {
   }
 }
 
-// The status as the seller sees it on an incoming order.
-String sellerStatusText(String status) {
+// The status as the seller sees it on an incoming order. [byAdmin]: the
+// admin refunded the order in a dispute, so the customer didn't cancel.
+String sellerStatusText(String status, {bool byAdmin = false}) {
   switch (status) {
     case 'pending':
       return 'طلب جديد';
@@ -50,7 +51,7 @@ String sellerStatusText(String status) {
     case 'rejected':
       return 'رفضت الطلب';
     case 'cancelled':
-      return 'ألغى العميل الطلب';
+      return byAdmin ? 'ألغت الإدارة الطلب' : 'ألغى العميل الطلب';
     default:
       return 'انتهت المهلة';
   }
@@ -150,13 +151,17 @@ class CountdownLine extends StatelessWidget {
 }
 
 // Calls one of the order functions in the database. Returns null when
-// it worked, or the Arabic error line when it didn't.
+// it worked, or the Arabic error line when it didn't. After 15 seconds
+// with no answer it gives up, so a spinner never turns forever (a
+// timeout isn't a database error, so errorText says "تعذّر الاتصال").
 Future<String?> callOrderFunction(
   String function,
   Map<String, dynamic> params,
 ) async {
   try {
-    await Supabase.instance.client.rpc(function, params: params);
+    await Supabase.instance.client
+        .rpc(function, params: params)
+        .timeout(const Duration(seconds: 15));
     return null;
   } catch (e) {
     return errorText(e);
@@ -184,6 +189,43 @@ String itemsLine(Map order) {
     parts.add('${item['name']} ×${arabicDigits('${item['quantity']}')}');
   }
   return parts.join('، ');
+}
+
+// The four reasons a customer can pick when reporting a problem: the
+// database word and its Arabic label.
+const disputeReasons = [
+  ['not_received', 'لم أستلم الطلب'],
+  ['different', 'المنتج مختلف'],
+  ['damaged', 'المنتج تالف'],
+  ['other', 'أخرى'],
+];
+
+// The Arabic label of a dispute reason.
+String reasonText(String reason) {
+  for (final pair in disputeReasons) {
+    if (pair[0] == reason) return pair[1];
+  }
+  return reason;
+}
+
+// Where a dispute stands: open, or the admin's decision.
+String decisionText(String status) {
+  switch (status) {
+    case 'refunded':
+      return 'أُعيد المبلغ للعميل';
+    case 'released':
+      return 'حُوِّل المبلغ للمتجر';
+    default:
+      return 'قيد المراجعة لدى الإدارة';
+  }
+}
+
+// The order's dispute, or null. The database allows one per order, so
+// Supabase may send it as one object or as a list of one.
+Map? disputeOf(Map order) {
+  final dispute = order['disputes'];
+  if (dispute is List) return dispute.isEmpty ? null : dispute.first;
+  return dispute;
 }
 
 // The Arabic text of one notification. The database stores only its
@@ -218,6 +260,12 @@ String notificationText(String kind, Map order, bool isSeller) {
       return isSeller
           ? 'تم تسليم الطلب $number، أُضيف $total إلى رصيدك'
           : 'تم استلام طلبك $number، حُوّل المبلغ للمتجر';
+    case 'disputed':
+      return 'فُتح نزاع على الطلب $number';
+    case 'dispute_refunded':
+      return 'أعادت الإدارة مبلغ الطلب $number للعميل';
+    case 'dispute_released':
+      return 'حوّلت الإدارة مبلغ الطلب $number للمتجر';
     default: // 'expired'
       return isSeller ? 'انتهت مهلة الطلب $number' : 'انتهت مهلة طلبك $number';
   }
@@ -244,6 +292,11 @@ String errorText(Object error) {
     'chat_blocked': 'المحادثة محظورة',
     'chat_deleted': 'حُذفت المحادثة',
     'empty_message': 'اكتب رسالة أولًا',
+    // admin (see the admin migration)
+    'blocked': 'حسابك موقوف',
+    'in_dispute': 'الطلب عليه نزاع لدى الإدارة',
+    'dispute_exists': 'أبلغت عن هذا الطلب من قبل',
+    'dispute_closed': 'أُغلق النزاع، المحادثة للقراءة فقط',
   };
   return lines[error.message] ?? 'تعذّر الاتصال، حاول مرة أخرى';
 }

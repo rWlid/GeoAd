@@ -97,7 +97,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             // ones on their branches' orders (see the reviews migrations)
             // order_items → review_items: each product's stars, seller only
             '*, order_items(*, review_items(stars)), order_codes(code), reviews(*), '
-            'locations(name, stores(business_name))',
+            'locations(name, stores(business_name)), disputes(*)',
           )
           .order('created_at', ascending: false);
       final mine = [
