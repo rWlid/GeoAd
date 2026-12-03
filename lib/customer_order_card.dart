@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'ad_row.dart';
 import 'branch_status.dart';
 import 'cancel_dialog.dart';
+import 'dispute_sheet.dart';
 import 'order_rating_box.dart';
 import 'order_status.dart';
 import 'pay_sheet.dart';
@@ -10,7 +11,8 @@ import 'pay_sheet.dart';
 // One of my orders in "طلباتي": store, number, items, total, status, the
 // 4-step progress line, the time left, and the next step: "ادفع" when
 // accepted, the handover code when paid, "قيّم المتجر" when picked up,
-// and "إلغاء الطلب".
+// and "إلغاء الطلب". A paid order can be reported to the admin
+// ("الإبلاغ عن مشكلة"); the card then shows the dispute's line.
 class CustomerOrderCard extends StatefulWidget {
   const CustomerOrderCard({
     super.key,
@@ -48,6 +50,22 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
     widget.onChanged();
   }
 
+  // Opens the report sheet. After sending, the list reloads and the
+  // card shows "قيد المراجعة لدى الإدارة".
+  Future<void> openDisputeSheet() async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => DisputeSheet(orderId: widget.order['id']),
+    );
+    if (sent != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('أُرسل البلاغ للإدارة، المبلغ محجوز')),
+    );
+    widget.onChanged();
+  }
+
   // Opens the pay sheet. After paying, the list reloads and the card
   // shows the handover code.
   Future<void> openPaySheet() async {
@@ -67,6 +85,7 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
     final order = widget.order;
     final status = currentStatus(order);
     final reason = endReason(order, status, false); // why it ended
+    final dispute = disputeOf(order);
     final branch = order['locations'];
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -105,6 +124,16 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
             ],
             if (status == 'cancelled' && order['escrow'] == 'refunded')
               const Text('أُعيد المبلغ إليك'),
+            if (dispute != null) DisputeLine(dispute: dispute, isSeller: false),
+            if (status == 'paid' && dispute == null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.report_problem),
+                  label: const Text('الإبلاغ عن مشكلة'),
+                  onPressed: _busy ? null : openDisputeSheet,
+                ),
+              ),
             if (status == 'pending' || status == 'accepted' || status == 'paid')
               Align(
                 alignment: AlignmentDirectional.centerEnd,

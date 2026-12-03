@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin_home_screen.dart';
+import 'blocked_screen.dart';
 import 'complete_profile_screen.dart';
 import 'home_screen.dart';
 import 'sign_in_screen.dart';
@@ -56,8 +58,9 @@ class GeoAdApp extends StatelessWidget {
   }
 }
 
-// Decides between the onboarding form and the home screen. Keyed by user id,
-// so signing in with another account re-checks the new profile.
+// Decides which screen this account opens: the admin area, the blocked
+// screen, the onboarding form or the home screen. Keyed by user id, so signing in
+// with another account checks again.
 class _ProfileGate extends StatefulWidget {
   const _ProfileGate({super.key});
 
@@ -66,25 +69,44 @@ class _ProfileGate extends StatefulWidget {
 }
 
 class _ProfileGateState extends State<_ProfileGate> {
-  late Future<bool> _needsProfile = _check();
+  late Future<String> _screen = _check();
   bool _completed = false;
 
-  Future<bool> _check() async {
+  // Returns 'admin', 'blocked', 'profile' (the onboarding form) or 'home'.
+  Future<String> _check() async {
     final db = Supabase.instance.client;
     final user = db.auth.currentUser;
-    if (user == null) return true;
+    if (user == null) return 'profile';
 
+    // The admin first: is my id in admins? (I can read only my own row.)
+    final admin = await db
+        .from('admins')
+        .select('user_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    if (admin != null) return 'admin';
+
+    // A blocked account sees only the blocked screen.
+    final blocked = await db
+        .from('blocked_users')
+        .select('user_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    if (blocked != null) return 'blocked';
+
+    // A normal user with no name yet fills the onboarding form.
     final row = await db
         .from('profiles')
         .select('name')
         .eq('id', user.id)
         .maybeSingle();
     final Object? name = row?['name'];
-    return name is! String || name.trim().isEmpty;
+    if (name is! String || name.trim().isEmpty) return 'profile';
+    return 'home';
   }
 
   void _retry() {
-    setState(() => _needsProfile = _check());
+    setState(() => _screen = _check());
   }
 
   void _onSaved() {
@@ -97,8 +119,8 @@ class _ProfileGateState extends State<_ProfileGate> {
       return const HomeScreen();
     }
 
-    return FutureBuilder<bool>(
-      future: _needsProfile,
+    return FutureBuilder<String>(
+      future: _screen,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
@@ -127,7 +149,13 @@ class _ProfileGateState extends State<_ProfileGate> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (snapshot.data!) {
+        if (snapshot.data == 'admin') {
+          return const AdminHomeScreen();
+        }
+        if (snapshot.data == 'blocked') {
+          return const BlockedScreen();
+        }
+        if (snapshot.data == 'profile') {
           return CompleteProfileScreen(onSaved: _onSaved);
         }
         return const HomeScreen();
