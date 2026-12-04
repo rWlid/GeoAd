@@ -6,6 +6,7 @@ import 'branches_screen.dart';
 import 'driver_card.dart';
 import 'home_screen.dart';
 import 'my_products_screen.dart';
+import 'sales_stats_screen.dart';
 import 'store_rating_card.dart';
 import 'order_status.dart';
 
@@ -67,6 +68,21 @@ class _AccountScreenState extends State<AccountScreen> {
               if (isBusiness) ...[
                 const SizedBox(height: 8),
                 const BalanceCard(),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.insights),
+                    title: const Text('إحصائيات المبيعات'),
+                    subtitle: const Text(
+                      'مبيعاتك وأفضل أيامك وأوقاتك ومنتجاتك',
+                    ),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SalesStatsScreen(),
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 // What customers rated my store, the same card as my store page.
                 const Padding(
