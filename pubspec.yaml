@@ -1,5 +1,5 @@
 name: geo_ad
-description: "Geo-Ad learning version: sign in, fake OTP, and a map of all ads."
+description: "Geo-Ad, a location-based advertising app."
 publish_to: 'none'
 
 version: 1.0.0+1
