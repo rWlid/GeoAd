@@ -105,7 +105,6 @@ class _ChatsScreenState extends State<ChatsScreen> {
       MaterialPageRoute(
         builder: (_) => ChatScreen(
           chatId: chat['id'],
-          sellerId: chat['seller'],
           otherName: chatName(chat),
         ),
       ),
