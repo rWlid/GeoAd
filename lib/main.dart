@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'admin_home_screen.dart';
-import 'blocked_screen.dart';
-import 'complete_profile_screen.dart';
-import 'home_screen.dart';
-import 'sign_in_screen.dart';
+import 'package:geo_ad/admin/admin_home_screen.dart';
+import 'package:geo_ad/auth/blocked_screen.dart';
+import 'package:geo_ad/auth/complete_profile_screen.dart';
+import 'package:geo_ad/home_screen.dart';
+import 'package:geo_ad/auth/sign_in_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
