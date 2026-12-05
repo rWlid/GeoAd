@@ -3,15 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'branch_status.dart';
-import 'chat_screen.dart';
-import 'chat_widgets.dart';
-import 'chats_screen.dart';
-import 'my_account_screen.dart';
-import 'map_screen.dart';
-import 'my_ads_screen.dart';
-import 'notifications_screen.dart';
-import 'orders_screen.dart';
+import 'package:geo_ad/shared/branch_status.dart';
+import 'package:geo_ad/messages/chat_screen.dart';
+import 'package:geo_ad/messages/chat_widgets.dart';
+import 'package:geo_ad/messages/chats_screen.dart';
+import 'package:geo_ad/account/my_account_screen.dart';
+import 'package:geo_ad/map/map_screen.dart';
+import 'package:geo_ad/seller/my_ads_screen.dart';
+import 'package:geo_ad/orders/notifications_screen.dart';
+import 'package:geo_ad/orders/orders_screen.dart';
 
 // The open tab. Kept here (not inside the widget) so other screens can
 // switch tabs, e.g. the order screen opens "الطلبات" after placing.
