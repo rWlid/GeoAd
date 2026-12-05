@@ -71,6 +71,8 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
   Future<void> openPaySheet() async {
     final paid = await showModalBottomSheet<bool>(
       context: context,
+      // Lets the sheet grow so the card form and its errors fit.
+      isScrollControlled: true,
       builder: (_) => PaySheet(order: widget.order),
     );
     if (paid != true || !mounted) return;

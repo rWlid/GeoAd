@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:moyasar/moyasar.dart';
 
 import 'ad_row.dart';
 import 'order_status.dart';
 
 // The pay sheet: the total, why the money is safe, the time left, and
-// "ادفع الآن". Payment is simulated: no card, no real money. The database
-// moves the money into "held" and takes the stock. Closes with true
-// when the payment worked.
+// Moyasar's card form (test mode: no real money). When Moyasar says the
+// card was paid, the database moves the money into "held" and takes the
+// stock. Closes with true when the payment worked.
 class PaySheet extends StatefulWidget {
   const PaySheet({super.key, required this.order});
 
@@ -20,8 +21,16 @@ class PaySheet extends StatefulWidget {
 
 class _PaySheetState extends State<PaySheet> {
   bool _paying = false;
-  String? _error; // the last error, shown above the button
+  String? _error; // the last error, shown above the card form
   Timer? _clockTimer; // redraws the countdown every second
+
+  // Moyasar wants the amount in halalas (1 SAR = 100 halalas).
+  late final PaymentConfig paymentConfig = PaymentConfig(
+    publishableApiKey: const String.fromEnvironment('MOYASAR_PUBLISHABLE_KEY'),
+    amount: (widget.order['total'] * 100).round(),
+    description: orderNumber(widget.order),
+    creditCard: CreditCardConfig(saveCard: false, manual: false),
+  );
 
   @override
   void initState() {
@@ -36,6 +45,19 @@ class _PaySheetState extends State<PaySheet> {
   void dispose() {
     _clockTimer?.cancel();
     super.dispose();
+  }
+
+  // Called by the card form once Moyasar has an answer.
+  void onPaymentResult(dynamic result) {
+    if (!mounted) return;
+    if (result is PaymentResponse && result.status == PaymentStatus.paid) {
+      payOrder();
+    } else if (result is PaymentResponse &&
+        result.status == PaymentStatus.failed) {
+      setState(() => _error = 'رُفضت البطاقة، جرّب بطاقة ثانية');
+    } else {
+      setState(() => _error = 'تعذّر الدفع، حاول مرة ثانية');
+    }
   }
 
   // Pays, then closes the sheet so the card shows the handover code.
@@ -59,9 +81,15 @@ class _PaySheetState extends State<PaySheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLate = currentStatus(widget.order) == 'expired';
+    // Scrolls so the card form still fits when the keyboard is open.
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,7 +106,7 @@ class _PaySheetState extends State<PaySheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              'دفع تجريبي، لا يُخصم أي مبلغ حقيقي',
+              'وضع الاختبار في ميسر، لا يُخصم أي مبلغ حقيقي',
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
             // The order is accepted here, so this reads "باقي ٢:١٠ للدفع".
@@ -91,18 +119,14 @@ class _PaySheetState extends State<PaySheet> {
               ),
             ],
             const SizedBox(height: 24),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
+            if (_paying)
+              const Center(child: CircularProgressIndicator())
+            else if (!isLate)
+              CreditCard(
+                config: paymentConfig,
+                onPaymentResult: onPaymentResult,
+                locale: const Localization.ar(),
               ),
-              onPressed: _paying || isLate ? null : payOrder,
-              child: _paying
-                  ? const SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(),
-                    )
-                  : const Text('ادفع الآن'),
-            ),
           ],
         ),
       ),
