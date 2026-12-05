@@ -30,7 +30,7 @@ class GeoAdApp extends StatelessWidget {
       title: 'GeoAd',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorSchemeSeed: Colors.teal,
+        colorSchemeSeed: const Color.fromARGB(255, 150, 0, 142),
         fontFamily: 'IBMPlexSansArabic', // declared in pubspec.yaml
       ),
       // Arabic only: this alone makes every screen right-to-left and
