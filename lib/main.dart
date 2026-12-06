@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geo_ad/admin/admin_home_screen.dart';
 import 'package:geo_ad/auth/blocked_screen.dart';
 import 'package:geo_ad/auth/complete_profile_screen.dart';
+import 'package:geo_ad/auth/welcome_screen.dart';
 import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/auth/sign_in_screen.dart';
 
@@ -71,6 +72,8 @@ class _ProfileGate extends StatefulWidget {
 class _ProfileGateState extends State<_ProfileGate> {
   late Future<String> _screen = _check();
   bool _completed = false;
+  String _name = ''; // the person's name, for the welcome page
+  bool _welcomed = false; // true once the welcome page has gone
 
   // Returns 'admin', 'blocked', 'profile' (the onboarding form) or 'home'.
   Future<String> _check() async {
@@ -102,6 +105,7 @@ class _ProfileGateState extends State<_ProfileGate> {
         .maybeSingle();
     final Object? name = row?['name'];
     if (name is! String || name.trim().isEmpty) return 'profile';
+    _name = name.trim();
     return 'home';
   }
 
@@ -111,6 +115,21 @@ class _ProfileGateState extends State<_ProfileGate> {
 
   void _onSaved() {
     setState(() => _completed = true);
+  }
+
+  // A normal account opens on "مرحباً name" (after signing in or when
+  // the app reopens), which fades into the home screen after 2 seconds
+  // or on a tap.
+  Widget _welcomeThenHome() {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 400),
+      child: _welcomed
+          ? const HomeScreen()
+          : WelcomeScreen(
+              name: _name,
+              onDone: () => setState(() => _welcomed = true),
+            ),
+    );
   }
 
   @override
@@ -158,7 +177,7 @@ class _ProfileGateState extends State<_ProfileGate> {
         if (snapshot.data == 'profile') {
           return CompleteProfileScreen(onSaved: _onSaved);
         }
-        return const HomeScreen();
+        return _welcomeThenHome();
       },
     );
   }

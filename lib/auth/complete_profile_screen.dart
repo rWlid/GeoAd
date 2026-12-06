@@ -1,8 +1,6 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:geo_ad/shared/logo_field.dart';
 
 const String _nameTitle = 'إكمال التسجيل';
 const String _nameHeading = 'ما اسمك؟';
@@ -15,26 +13,10 @@ const String _accountTypeStore = 'متجر';
 const String _accountTypeHint = 'لا يمكنك تغيير نوع الحساب لاحقا';
 const String _saveButton = 'حفظ';
 const String _businessNameLabel = 'اسم النشاط';
-const String _businessLogoLabel = 'الشعار (اختياري)';
-const String _businessNoLogo = 'بدون شعار';
-const String _businessPickLogo = 'اختيار شعار';
-const String _businessChangeLogo = 'تغيير الشعار';
-const String _businessRemoveLogo = 'إزالة الشعار';
-const String _businessLogoPreparing = 'جار تجهيز الشعار…';
 
 const String _invalidNameError = 'الاسم يجب أن يكون من حرفان إلى 40 حرف';
 const String _invalidBusinessNameError = 'اسم النشاط يجب أن يكون من حرفين إلى 50 حرف';
 const String _accountTypeRequiredError = 'اختر نوع الحساب';
-const String _logoTooLargeError =
-    'حجم الشعار أكبر من 5 ميجابايت، اختر صورة أصغر';
-const String _logoUnsupportedError = 'الصيغة غير مدعومة، اختر صورة JPEG أو PNG';
-const String _logoReadError =
-    'حاول اختيار صورة أخرى، لم نتمكن من قراءة الصورة التي اخترتها';
-const String _permissionError = 'ليست لديك صلاحية لتنفيذ هذا الإجراء';
-const String _validationError = 'بعض البيانات غير صحيحة، راجعها وحاول مرة أخرى';
-const String _unknownError = 'حدث خطأ غير متوقع، حاول مرة أخرى';
-
-const int _maxLogoBytes = 5 * 1024 * 1024;
 
 enum _AccountType { individual, store }
 
@@ -52,7 +34,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final TextEditingController _businessName = TextEditingController();
 
   _AccountType? _type;
-  _PickedLogo? _logo;
+  PickedLogo? _logo;
 
   String? _nameError;
   String? _typeError;
@@ -71,32 +53,16 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     super.dispose();
   }
 
+  // Opens the gallery; a usable image becomes the logo shown in the form.
   Future<void> _pickLogo() async {
     if (_busy) return;
     setState(() => _preparingLogo = true);
-    try {
-      final XFile? file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-      );
-      if (file == null) return;
-      final Uint8List bytes = await file.readAsBytes();
-      final _PickedLogo? picked = _PickedLogo.fromBytes(bytes);
-      if (picked == null) {
-        _showError(_logoUnsupportedError);
-        return;
-      }
-      if (bytes.lengthInBytes > _maxLogoBytes) {
-        _showError(_logoTooLargeError);
-        return;
-      }
-      if (!mounted) return;
-      setState(() => _logo = picked);
-    } catch (error) {
-      debugPrint('Logo pick failed: $error');
-      _showError(_logoReadError);
-    } finally {
-      if (mounted) setState(() => _preparingLogo = false);
-    }
+    final PickedLogo? picked = await pickLogo(_showError);
+    if (!mounted) return;
+    setState(() {
+      _preparingLogo = false;
+      if (picked != null) _logo = picked;
+    });
   }
 
   Future<void> _submit() async {
@@ -125,105 +91,24 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       return;
     }
 
-    final SupabaseClient db = Supabase.instance.client;
-    final User? user = db.auth.currentUser;
-    if (user == null) {
-      _showError(_unknownError);
-      return;
-    }
-
     setState(() => _saving = true);
-    String? oldLogoPath;
-    String? newLogoPath;
     try {
-      final Map<String, dynamic> values = <String, dynamic>{
-        'name': trimmedName,
-        'is_business': _isStore,
-      };
-
-      if (_isStore) {
-        values['business_name'] = trimmedBusinessName;
-
-        final _PickedLogo? logo = _logo;
-        if (logo != null) {
-          // Read the old path first: if the update fails we must not delete a
-          // logo that was already there.
-          final Map<String, dynamic>? current = await db
-              .from('profiles')
-              .select('business_logo')
-              .eq('id', user.id)
-              .maybeSingle();
-          oldLogoPath = current?['business_logo'] as String?;
-
-          newLogoPath = '${user.id}/logo.${logo.extension}';
-          await db.storage.from('images').uploadBinary(
-                newLogoPath,
-                logo.bytes,
-                fileOptions: FileOptions(
-                  contentType: logo.contentType,
-                  upsert: true,
-                  cacheControl: '0',
-                ),
-              );
-          values['business_logo'] = newLogoPath;
-        }
-      }
-
-      final List<Map<String, dynamic>> rows = await db
-          .from('profiles')
-          .update(values)
-          .eq('id', user.id)
-          .select('id');
-      if (rows.isEmpty) {
-        throw const _SaveFailure(_permissionError);
-      }
-
-      if (newLogoPath != null &&
-          oldLogoPath != null &&
-          oldLogoPath != newLogoPath) {
-        await _removeLogo(oldLogoPath);
-      }
-
+      // The logo steps (upload, update, clean up) live in saveLogo.
+      await saveLogo(
+        values: <String, dynamic>{
+          'name': trimmedName,
+          'is_business': _isStore,
+          if (_isStore) 'business_name': trimmedBusinessName,
+        },
+        logo: _isStore ? _logo : null,
+      );
       if (!mounted) return;
       widget.onSaved();
     } catch (error) {
-      if (newLogoPath != null && newLogoPath != oldLogoPath) {
-        await _removeLogo(newLogoPath);
-      }
-      _showError(_messageFor(error));
+      _showError(saveErrorMessage(error));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-  }
-
-  Future<void> _removeLogo(String path) async {
-    try {
-      await Supabase.instance.client.storage.from('images').remove(<String>[
-        path,
-      ]);
-    } catch (error) {
-      debugPrint('Logo removal failed for $path: $error');
-    }
-  }
-
-  String _messageFor(Object error) {
-    if (error is _SaveFailure) return error.message;
-    if (error is PostgrestException) {
-      if (error.code == '42501') return _permissionError;
-      if (error.code == '22023' || error.code == '23514') {
-        return _validationError;
-      }
-    }
-    if (error is StorageException) {
-      if (error.statusCode == '401' || error.statusCode == '403') {
-        return _permissionError;
-      }
-      if (error.statusCode == '413') return _logoTooLargeError;
-      if (error.statusCode == '400' || error.statusCode == '415') {
-        return _validationError;
-      }
-    }
-    return _unknownError;
   }
 
   void _showError(String message) {
@@ -325,7 +210,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 16),
-                _LogoField(
+                LogoField(
                   logo: _logo,
                   preparing: _preparingLogo,
                   enabled: !_busy,
@@ -352,151 +237,4 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       ),
     );
   }
-}
-
-class _LogoField extends StatelessWidget {
-  const _LogoField({
-    required this.logo,
-    required this.preparing,
-    required this.enabled,
-    required this.onPick,
-    required this.onRemove,
-  });
-
-  final _PickedLogo? logo;
-  final bool preparing;
-  final bool enabled;
-  final VoidCallback onPick;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          _businessLogoLabel,
-          style: textTheme.titleSmall,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: _LogoPreview(bytes: logo?.bytes, busy: preparing),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          preparing
-              ? _businessLogoPreparing
-              : logo != null
-                  ? ''
-                  : _businessNoLogo,
-          style: textTheme.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          children: <Widget>[
-            TextButton.icon(
-              onPressed: enabled ? onPick : null,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: Text(logo != null ? _businessChangeLogo : _businessPickLogo),
-            ),
-            if (logo != null)
-              TextButton.icon(
-                onPressed: enabled ? onRemove : null,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text(_businessRemoveLogo),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _LogoPreview extends StatelessWidget {
-  const _LogoPreview({required this.bytes, required this.busy});
-
-  final Uint8List? bytes;
-  final bool busy;
-
-  static const double _radius = 40;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    const Widget placeholder = Center(
-      child: Icon(Icons.storefront, size: _radius * 1.2),
-    );
-
-    final Widget child;
-    if (busy) {
-      child = const Center(child: CircularProgressIndicator());
-    } else if (bytes != null) {
-      child = Image.memory(
-        bytes!,
-        fit: BoxFit.cover,
-        errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
-            placeholder,
-      );
-    } else {
-      child = placeholder;
-    }
-
-    return CircleAvatar(
-      radius: _radius,
-      backgroundColor: colors.primaryContainer,
-      foregroundColor: colors.onPrimaryContainer,
-      child: ClipOval(
-        child: SizedBox.square(dimension: _radius * 2, child: child),
-      ),
-    );
-  }
-}
-
-class _PickedLogo {
-  const _PickedLogo({
-    required this.bytes,
-    required this.extension,
-    required this.contentType,
-  });
-
-  final Uint8List bytes;
-  final String extension;
-  final String contentType;
-
-  static _PickedLogo? fromBytes(Uint8List bytes) {
-    if (_hasPrefix(bytes, const <int>[0xFF, 0xD8, 0xFF])) {
-      return _PickedLogo(
-        bytes: bytes,
-        extension: 'jpg',
-        contentType: 'image/jpeg',
-      );
-    }
-    if (_hasPrefix(bytes, const <int>[0x89, 0x50, 0x4E, 0x47])) {
-      return _PickedLogo(
-        bytes: bytes,
-        extension: 'png',
-        contentType: 'image/png',
-      );
-    }
-    return null;
-  }
-
-  static bool _hasPrefix(Uint8List bytes, List<int> prefix) {
-    if (bytes.length < prefix.length) return false;
-    for (int i = 0; i < prefix.length; i++) {
-      if (bytes[i] != prefix[i]) return false;
-    }
-    return true;
-  }
-}
-
-class _SaveFailure implements Exception {
-  const _SaveFailure(this.message);
-
-  final String message;
 }
