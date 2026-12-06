@@ -1,17 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/shared/branch_status.dart';
+import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/map/branch_sheet.dart';
 import 'package:geo_ad/map/filter_sheet.dart';
+import 'package:geo_ad/map/map_bottom_buttons.dart';
 import 'package:geo_ad/map/map_filters.dart';
 import 'package:geo_ad/map/map_pin.dart';
 import 'package:geo_ad/map/map_top_bar.dart';
 import 'package:geo_ad/map/my_position.dart';
+import 'package:geo_ad/seller/ad_form_screen.dart';
+import 'package:geo_ad/seller/my_ads_screen.dart';
 
 // Riyadh, where the camera starts before we know the customer's position.
 const riyadh = LatLng(24.7136, 46.6753);
@@ -38,12 +43,15 @@ class _MapScreenState extends State<MapScreen> {
   final _search = TextEditingController();
   GoogleMapController? _map;
   Timer? _timer;
+  bool _isStore = false; // shows "أضف إعلان"; false until we know
+  bool _openingForm = false; // stops a double tap opening the form twice
 
   @override
   void initState() {
     super.initState();
     loadBranches();
     findMe();
+    checkIsStore();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => loadBranches());
   }
 
@@ -84,6 +92,43 @@ class _MapScreenState extends State<MapScreen> {
       // Keep showing the last pins; only an empty first load shows the error.
       setState(() => _loadFailed = true);
     }
+  }
+
+  // Reads once whether this account is a store (like إعلاناتي does).
+  // If it fails we keep false: no button, and the map still works.
+  Future<void> checkIsStore() async {
+    try {
+      final profile = await _db
+          .from('profiles')
+          .select('is_business')
+          .eq('id', _db.auth.currentUser!.id)
+          .single();
+      if (!mounted) return;
+      setState(() => _isStore = profile['is_business'] as bool);
+    } catch (_) {}
+  }
+
+  // Opens "إعلان جديد". Back without saving leaves the map as it was.
+  // After saving: says so, shows the new pin now, and tells إعلاناتي.
+  Future<void> openAdForm() async {
+    if (_openingForm) return;
+    _openingForm = true;
+    HapticFeedback.lightImpact();
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const AdFormScreen()));
+    _openingForm = false;
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('تم نشر الإعلان'),
+        action: SnackBarAction(
+          label: 'إعلاناتي',
+          onPressed: () => homeTab.value = myAdsTab,
+        ),
+      ),
+    );
+    loadBranches(); // don't wait 30 seconds for the new pin
+    myAdsChanged.value++; // إعلاناتي stays built in the tabs, so tell it
   }
 
   // Shows the spinner again and reloads.
@@ -190,9 +235,11 @@ class _MapScreenState extends State<MapScreen> {
               zoom: 11,
             ),
             onMapCreated: onMapCreated,
-            // Keeps the circle and the camera clear of the top controls.
+            // Keeps the circle and the camera clear of the top controls,
+            // and lifts the Google logo above the bottom buttons.
             padding: EdgeInsets.only(
               top: MediaQuery.paddingOf(context).top + 192,
+              bottom: 80,
             ),
             myLocationEnabled: true,
             myLocationButtonEnabled: false, // we have our own "موقعي"
@@ -232,15 +279,15 @@ class _MapScreenState extends State<MapScreen> {
               }),
             ),
           ),
-          // Bottom start corner (right in Arabic), away from the Google logo.
+          // "موقعي" bottom right and "أضف إعلان" bottom left (in Arabic).
           PositionedDirectional(
             start: 16,
+            end: 16,
             bottom: 16,
-            child: FloatingActionButton.extended(
-              heroTag: null, // the إعلاناتي tab has its own button
-              onPressed: findMe,
-              icon: const Icon(Icons.my_location),
-              label: const Text('موقعي'),
+            child: MapBottomButtons(
+              showAddAd: _isStore,
+              onFindMe: findMe,
+              onAddAd: openAdForm,
             ),
           ),
         ],
