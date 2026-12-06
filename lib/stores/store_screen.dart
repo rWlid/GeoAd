@@ -156,10 +156,16 @@ class _MessageStoreButtonState extends State<MessageStoreButton> {
     setState(() => _loading = true);
     Map? chat;
     try {
+      // who answers this branch: the account with the branch's number,
+      // else the store owner (the database decides, see branch_runner)
+      final seller = await _db.rpc(
+        'branch_runner',
+        params: {'p_branch': widget.branch['id']},
+      );
       chat = await _db
           .from('chats')
           .select('id')
-          .eq('seller', widget.branch['owner'])
+          .eq('seller', seller)
           .eq('customer', _db.auth.currentUser!.id)
           .maybeSingle();
     } catch (e) {
@@ -176,7 +182,7 @@ class _MessageStoreButtonState extends State<MessageStoreButton> {
       MaterialPageRoute(
         builder: (_) => ChatScreen(
           chatId: chat?['id'],
-          sellerId: widget.branch['owner'],
+          branchId: widget.branch['id'],
           otherName: widget.branch['stores']?['business_name'] ?? 'المتجر',
         ),
       ),

@@ -180,7 +180,6 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (_) => ChatScreen(
           chatId: chat['id'],
-          sellerId: chat['seller'],
           otherName: chatName(chat),
         ),
       ),
