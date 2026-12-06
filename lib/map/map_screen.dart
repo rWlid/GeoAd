@@ -32,7 +32,7 @@ class _MapScreenState extends State<MapScreen> {
   bool _loadFailed = false;
   LatLng? _myPosition; // null = location off or not allowed
   bool _findingMe = true; // true until the first position answer
-  int _radiusKm = 2;
+  int _radiusKm = 3;
   MapFilters _filters = MapFilters();
   List _categories = []; // all categories, loaded once
   final _search = TextEditingController();

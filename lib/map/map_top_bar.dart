@@ -1,16 +1,14 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import 'package:geo_ad/shared/branch_status.dart';
-import 'package:geo_ad/map/distance_knob.dart';
+import 'package:geo_ad/map/distance_button.dart';
 import 'package:geo_ad/map/map_filters.dart';
 
 // The controls floating at the top of the map:
-// 1. the search box and "تصفية";
+// 1. the distance button (only with a position), the search box and "تصفية";
 // 2. the "turn on location" line, only when we have no position;
-// 3. the distance knob, and next to it the result line (or a "nothing
-//    here" card) and the chosen category.
+// 3. the chosen category chip;
+// 4. a "nothing here" card when no offer matches.
 class MapTopBar extends StatelessWidget {
   const MapTopBar({
     super.key,
@@ -53,6 +51,10 @@ class MapTopBar extends StatelessWidget {
         children: [
           Row(
             children: [
+              if (hasPosition) ...[
+                DistanceButton(km: radiusKm, onChanged: onRadius),
+                const SizedBox(width: 8),
+              ],
               Expanded(child: searchBox()),
               const SizedBox(width: 8),
               ElevatedButton.icon(
@@ -70,39 +72,21 @@ class MapTopBar extends StatelessWidget {
             const SizedBox(height: 8),
             _Pill(child: locationOffLine()),
           ],
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (hasPosition) ...[
-                _Pill(
-                  child: DistanceKnob(km: radiusKm, onChanged: onRadius),
+          if (categoryId != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InputChip(
+                label: Text(
+                  categoryName(categories, categoryId),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 8),
-              ],
-              // The other side: the result line, then the category.
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (adCount > 0) _Pill(child: Text(resultText())),
-                    if (categoryId != null) ...[
-                      const SizedBox(height: 8),
-                      InputChip(
-                        label: Text(
-                          categoryName(categories, categoryId),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        elevation: 3,
-                        onDeleted: onClearCategory,
-                      ),
-                    ],
-                  ],
-                ),
+                elevation: 3,
+                onDeleted: onClearCategory,
               ),
-            ],
-          ),
-          // No offers: a full-width card under the knob, at most two lines.
+            ),
+          ],
+          // No offers: a full-width card under the top row, at most two lines.
           if (adCount == 0) ...[
             const SizedBox(height: 8),
             _Pill(child: nothingHere()),
@@ -154,16 +138,10 @@ class MapTopBar extends StatelessWidget {
     );
   }
 
-  // "٤ عروض ضمن ٢ كم", or just "٤ عروض" without a circle.
-  String resultText() {
-    final count = countText(adCount, offerWords);
-    if (!hasPosition) return count;
-    return '$count ضمن ${arabicDigits('$radiusKm')} كم';
-  }
-
   // The friendly card when no offer matches, with quick ways out.
   Widget nothingHere() {
-    final canGrow = hasPosition && radiusKm < maxRadiusKm;
+    final next = hasPosition ? nextDistance(radiusKm) : null;
+    final canGrow = next != null;
     final hasFilters = filters.count > 0 || filters.search.isNotEmpty;
     return Column(
       children: [
@@ -174,7 +152,7 @@ class MapTopBar extends StatelessWidget {
             children: [
               if (canGrow)
                 TextButton(
-                  onPressed: () => onRadius(min(radiusKm * 2, maxRadiusKm)),
+                  onPressed: () => onRadius(next),
                   child: const Text('وسّع المسافة'),
                 ),
               if (hasFilters)
