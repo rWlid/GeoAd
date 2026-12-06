@@ -168,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (chat['status'] == 'request') return 'مشتري أرسل لك طلب مراسلة';
     final name = chatName(chat);
-    String body = message['body'];
+    String body = message['kind'] == 'image' ? 'صورة' : message['body'];
     if (body.length > 40) body = '${body.substring(0, 40)}…';
     return '$name: $body';
   }

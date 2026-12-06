@@ -4,6 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geo_ad/seller/ad_form_screen.dart';
 import 'package:geo_ad/admin/admin_widgets.dart';
 import 'package:geo_ad/shared/branch_status.dart';
+import 'package:geo_ad/shared/swipe_background.dart';
+import 'package:geo_ad/account/start_selling_card.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 
 // The store owner's ads, newest first. Each card has an on/off switch
 // that shows or hides the ad on the map. Tap or swipe left to edit,
@@ -20,6 +23,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
   List<Map<String, dynamic>>? _ads; // null = still loading
   Set<int> _hiddenIds = {}; // my ads the admin hid
   bool _isBusiness = true;
+  bool _hasSpot = false; // an individual who started selling
   String? _error;
 
   @override
@@ -28,7 +32,8 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
     loadMyAds();
   }
 
-  // Checks the account is a store, then loads my ads with their
+  // Checks the account can sell (a store, or an individual with a spot),
+  // then loads my ads with their
   // product ids and their branches (the edit screen starts from these).
   Future<void> loadMyAds() async {
     try {
@@ -42,15 +47,20 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
           .from('ads')
           .select(
             'id, title, description, is_active, ad_products(product_id), '
-            'locations(id, name, type, is_sharing, shared_at)',
+            'locations(id, name, type, is_sharing, shared_at, place_id, driver_phone)',
           )
           .eq('owner', userId)
           .order('created_at', ascending: false);
       // the admin's hidden ads (I can read only the rows of my own ads)
       final hidden = await _db.from('hidden_ads').select('ad_id');
+      // Only read, never created here (see "ابدأ البيع").
+      final spots = profile['is_business'] == true
+          ? []
+          : await _db.from('locations').select('id').eq('owner', userId);
       if (!mounted) return;
       setState(() {
         _isBusiness = profile['is_business'] as bool;
+        _hasSpot = spots.isNotEmpty;
         _ads = rows;
         _hiddenIds = {for (final row in hidden) row['ad_id'] as int};
         _error = null;
@@ -138,7 +148,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasAds = _isBusiness && (_ads?.isNotEmpty ?? false);
+    final hasAds = (_isBusiness || _hasSpot) && (_ads?.isNotEmpty ?? false);
 
     return Scaffold(
       appBar: AppBar(title: const Text('إعلاناتي'), centerTitle: true),
@@ -174,11 +184,16 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
         child: CircularProgressIndicator(),
       );
     }
-    if (!_isBusiness) {
-      return const _Message(
-        key: ValueKey('not-business'),
-        icon: Icons.storefront_outlined,
-        text: 'الإعلانات لحسابات المتاجر فقط',
+    // An individual who has not started selling: the same invite as حسابي.
+    if (!_isBusiness && !_hasSpot) {
+      return Center(
+        key: const ValueKey('start-selling'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: StartSellingCard(
+            onStarted: () => setState(() => _hasSpot = true),
+          ),
+        ),
       );
     }
     if (_ads!.isEmpty) {
@@ -210,11 +225,12 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                 return false;
               },
               onDismissed: (_) => deleteAd(ad),
-              background: const _SwipeBackground(isDelete: true),
-              secondaryBackground: const _SwipeBackground(isDelete: false),
+              background: const SwipeBackground(isDelete: true),
+              secondaryBackground: const SwipeBackground(isDelete: false),
               child: _AdCard(
                 ad: ad,
                 isHidden: _hiddenIds.contains(ad['id']),
+                isIndividual: !_isBusiness,
                 onTap: () => openForm(ad),
                 onChanged: (value) => setActive(ad, value),
               ),
@@ -233,12 +249,14 @@ class _AdCard extends StatelessWidget {
   const _AdCard({
     required this.ad,
     required this.isHidden,
+    required this.isIndividual,
     required this.onTap,
     required this.onChanged,
   });
 
   final Map<String, dynamic> ad;
   final bool isHidden;
+  final bool isIndividual; // his spots by their labels, no counts
   final VoidCallback onTap;
   final ValueChanged<bool> onChanged;
 
@@ -260,6 +278,10 @@ class _AdCard extends StatelessWidget {
       status = 'لا يظهر للعملاء حتى تُظهره الإدارة';
     } else if (!isActive) {
       status = 'متوقف';
+    } else if (isIndividual) {
+      status = visibleCount == 0
+          ? 'غير ظاهر الآن: شغّل موقعك من حسابي'
+          : 'ظاهر الآن';
     } else if (visibleCount == 0) {
       status = 'غير ظاهر الآن: الفرع المتنقل لا يشارك موقعه';
     } else if (visibleCount == 1) {
@@ -297,7 +319,7 @@ class _AdCard extends StatelessWidget {
               ),
               subtitle: Text(
                 '${productCount == 1 ? 'منتج واحد' : '$productCount منتجات'}'
-                ' · ${[for (final b in branches) b['name']].join('، ')}',
+                ' · ${[for (final b in branches) isIndividual ? spotLabel(b) : b['name']].join('، ')}',
               ),
               // chevron_right flips in Arabic, so it points left (forward).
               trailing: const Icon(Icons.chevron_right),
@@ -315,34 +337,6 @@ class _AdCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// The color behind a card while swiping: red with a bin (delete, from the
-// right) or the main color with a pen (edit, from the left).
-class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({required this.isDelete});
-
-  final bool isDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      alignment: isDelete
-          ? AlignmentDirectional.centerStart
-          : AlignmentDirectional.centerEnd,
-      decoration: BoxDecoration(
-        color: isDelete ? colors.error : colors.primary,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(
-        isDelete ? Icons.delete_outline : Icons.edit_outlined,
-        color: isDelete ? colors.onError : colors.onPrimary,
       ),
     );
   }

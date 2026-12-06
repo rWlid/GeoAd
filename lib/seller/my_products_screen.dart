@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/seller/ad_form_screen.dart' show priceText;
 import 'package:geo_ad/seller/add_product_screen.dart';
+import 'package:geo_ad/shared/branch_status.dart';
 
 class MyProductsScreen extends StatefulWidget {
   const MyProductsScreen({super.key});
@@ -15,6 +16,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   final _db = Supabase.instance.client;
   List<Map<String, dynamic>>? _products; // null = still loading
   List<Map<String, dynamic>> _branches = []; // فروع البائع
+  bool _isIndividual = false; // one spot: one quantity, no branch names
   final Set<String> _savingNow = {}; // "منتج-فرع" التي يُحفظ عددها الآن
   String? _error;
 
@@ -40,6 +42,11 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
           .select('id, name')
           .eq('owner', me)
           .order('created_at');
+      final profile = await _db
+          .from('profiles')
+          .select('is_business')
+          .eq('id', me)
+          .single();
       // لكل منتج نجهّز "stock": رقم الفرع ← عدد القطع فيه
       // مثال: {2: 5, 7: 4} يعني فرع 2 فيه 5 وفرع 7 فيه 4
       for (final p in rows) {
@@ -51,6 +58,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
       setState(() {
         _products = rows;
         _branches = branches;
+        _isIndividual = profile['is_business'] != true;
         _error = null;
       });
     } catch (e) {
@@ -119,8 +127,10 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, int.tryParse(controller.text.trim())),
+            onPressed: () => Navigator.pop(
+              context,
+              int.tryParse(typedNumber(controller.text)),
+            ),
             child: const Text('حفظ'),
           ),
         ],
@@ -297,8 +307,8 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                           priceText(p['price']),
                           style: TextStyle(color: colors.primary),
                         ),
-                        // الخدمة: أين تتوفر
-                        if (isService)
+                        // الخدمة: أين تتوفر (an individual's is at both spots)
+                        if (isService && !_isIndividual)
                           Text(
                             branchRows.isEmpty
                                 ? 'كل الفروع'
@@ -323,7 +333,10 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
                     padding: EdgeInsets.only(top: 8),
                     child: Text('أضف فرعاً من حسابي لتحديد عدد القطع'),
                   ),
-                for (final b in _branches) _branchStock(p, b),
+                // An individual has one count for both spots (the database
+                // copies it), so one row.
+                for (final b in _isIndividual ? _branches.take(1) : _branches)
+                  _branchStock(p, b),
               ],
             ],
           ),
@@ -336,15 +349,14 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   Widget _branchStock(Map<String, dynamic> p, Map<String, dynamic> b) {
     final colors = Theme.of(context).colorScheme;
     final int quantity = p['stock'][b['id']] ?? 0; // لا يوجد = 0
+    final String label = _isIndividual ? 'العدد' : b['name'] ?? '';
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              quantity == 0
-                  ? '${b['name'] ?? ''} · نفدت الكمية'
-                  : '${b['name'] ?? ''}',
+              quantity == 0 ? '$label · نفدت الكمية' : label,
               style: TextStyle(color: quantity == 0 ? colors.error : null),
             ),
           ),

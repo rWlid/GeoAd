@@ -5,6 +5,9 @@ import 'package:geo_ad/shared/ad_row.dart';
 import 'package:geo_ad/seller/branches_screen.dart';
 import 'package:geo_ad/account/driver_card.dart';
 import 'package:geo_ad/account/edit_account_screen.dart';
+import 'package:geo_ad/account/my_spot_card.dart';
+import 'package:geo_ad/seller/saved_places_screen.dart';
+import 'package:geo_ad/account/start_selling_card.dart';
 import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/seller/my_products_screen.dart';
 import 'package:geo_ad/seller/sales_stats_screen.dart';
@@ -21,14 +24,25 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   final _db = Supabase.instance.client;
   late Future<Map<String, dynamic>> _profile = _loadProfile();
+  int _spotVersion = 0; // bumped to reload MySpotCard after أماكني المحفوظة
 
   // قراءة بيانات الحساب: لعرض حقل إضافي أضف اسمه داخل select
-  Future<Map<String, dynamic>> _loadProfile() {
-    return _db
+  // has_spot: an individual who started selling (he has a spot). Only read, never created here.
+  Future<Map<String, dynamic>> _loadProfile() async {
+    final myId = _db.auth.currentUser!.id;
+    final profile = await _db
         .from('profiles')
         .select('name, phone, email, is_business, business_name, business_logo')
-        .eq('id', _db.auth.currentUser!.id)
+        .eq('id', myId)
         .single();
+    // Stores have many branches; only an individual can have a spot.
+    if (profile['is_business'] == true) {
+      profile['has_spot'] = false;
+      return profile;
+    }
+    final spots = await _db.from('locations').select('id').eq('owner', myId);
+    profile['has_spot'] = spots.isNotEmpty;
+    return profile;
   }
 
   // Opens "تعديل الحساب". After a save, reloads the card and says so.
@@ -61,6 +75,7 @@ class _AccountScreenState extends State<AccountScreen> {
           final isBusiness = snapshot.data!['is_business'] as bool;
           final businessName = snapshot.data!['business_name'] as String?;
           final logo = snapshot.data!['business_logo'] as String?;
+          final hasSpot = snapshot.data!['has_spot'] as bool;
           final theme = Theme.of(context);
 
           return ListView(
@@ -114,59 +129,100 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               // Shows only for people who drive a mobile branch.
               DriverCard(phone: phone),
-              // Products and branches are for store accounts only.
-              if (isBusiness) ...[
-                const SizedBox(height: 8),
-                const BalanceCard(),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.insights),
-                    title: const Text('إحصائيات المبيعات'),
-                    subtitle: const Text(
-                      'مبيعاتك وأفضل أيامك وأوقاتك ومنتجاتك',
-                    ),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const SalesStatsScreen(),
+              // Selling: stores, and individuals who started selling.
+              // An individual who has not started yet sees the invite.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!isBusiness && !hasSpot) ...[
+                      const SizedBox(height: 8),
+                      StartSellingCard(
+                        onStarted: () =>
+                            setState(() => snapshot.data!['has_spot'] = true),
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // What customers rated my store, the same card as my store page.
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 8, 4, 8),
-                  child: Text(
-                    'تقييماتي',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                StoreRatingCard(storeId: _db.auth.currentUser!.id),
-                const SizedBox(height: 8),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.inventory_2),
-                    title: const Text('منتجاتي'),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const MyProductsScreen(),
+                    ],
+                    if (isBusiness || hasSpot) ...[
+                      const SizedBox(height: 8),
+                      // An individual's one selling spot, at the top.
+                      if (hasSpot) MySpotCard(key: ValueKey(_spotVersion)),
+                      const BalanceCard(),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.insights),
+                          title: const Text('إحصائيات المبيعات'),
+                          subtitle: const Text(
+                            'مبيعاتك وأفضل أيامك وأوقاتك ومنتجاتك',
+                          ),
+                          trailing: const Icon(Icons.chevron_left),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SalesStatsScreen(),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                      const SizedBox(height: 8),
+                      // What customers rated my store, the same card as my store page.
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(4, 8, 4, 8),
+                        child: Text(
+                          'تقييماتي',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      StoreRatingCard(storeId: _db.auth.currentUser!.id),
+                      const SizedBox(height: 8),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.inventory_2),
+                          title: const Text('منتجاتي'),
+                          trailing: const Icon(Icons.chevron_left),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const MyProductsScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // An individual's private places; MySpotCard reloads after.
+                      if (hasSpot)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.bookmark_outline),
+                            title: const Text('أماكني المحفوظة'),
+                            trailing: const Icon(Icons.chevron_left),
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const SavedPlacesScreen(),
+                                ),
+                              );
+                              if (mounted) setState(() => _spotVersion++);
+                            },
+                          ),
+                        ),
+                      // Individuals have no branches, only their one spot.
+                      if (isBusiness)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.storefront),
+                            title: const Text('فروعي'),
+                            trailing: const Icon(Icons.chevron_left),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const BranchesScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ],
                 ),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.storefront),
-                    title: const Text('فروعي'),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const BranchesScreen()),
-                    ),
-                  ),
-                ),
-              ],
+              ),
               const SizedBox(height: 24),
               TextButton.icon(
                 icon: const Icon(Icons.logout),

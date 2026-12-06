@@ -97,7 +97,9 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${branch['stores']?['business_name'] ?? ''}، ${branch['name'] ?? ''}',
+              isIndividualSpot(branch)
+                  ? (branch['stores']?['business_name'] ?? '')
+                  : '${branch['stores']?['business_name'] ?? ''}، ${branch['name'] ?? ''}',
               style: theme.textTheme.titleMedium,
             ),
             Text(orderNumber(order)),
@@ -116,12 +118,12 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
               const SizedBox(height: 8),
               ProgressLine(step: stepOf(status)),
             ],
-            CountdownLine(order: order, acceptWords: 'لقبول المتجر'),
+            CountdownLine(order: order, acceptWords: 'لقبول البائع'),
             if (reason != null) Text(reason),
             if (status == 'accepted') payButton(),
             if (status == 'paid') ...codeBox(theme),
             if (status == 'done') ...[
-              const Text('تم الاستلام، حُوّل المبلغ للمتجر'),
+              const Text('تم الاستلام، حُوّل المبلغ للبائع'),
               OrderRatingBox(order: order, onRated: widget.onChanged),
             ],
             if (status == 'cancelled' && order['escrow'] == 'refunded')

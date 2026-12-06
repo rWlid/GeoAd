@@ -20,7 +20,7 @@ String currentStatus(Map order) {
 String customerStatusText(String status) {
   switch (status) {
     case 'pending':
-      return 'بانتظار قبول المتجر';
+      return 'بانتظار قبول البائع';
     case 'accepted':
       return 'تم القبول، ادفع الآن';
     case 'paid':
@@ -28,7 +28,7 @@ String customerStatusText(String status) {
     case 'done':
       return 'تم الاستلام';
     case 'rejected':
-      return 'رفض المتجر الطلب';
+      return 'رفض البائع الطلب';
     case 'cancelled':
       return 'ملغي';
     default:
@@ -64,7 +64,7 @@ String? endReason(Map order, String status, bool isSeller) {
   if (status == 'expired' && order['pay_by'] == null) {
     return isSeller
         ? 'لم تقبل الطلب خلال ٥ دقائق'
-        : 'لم يقبل المتجر الطلب خلال ٥ دقائق';
+        : 'لم يقبل البائع الطلب خلال ٥ دقائق';
   }
   if (status == 'expired') {
     return isSeller
@@ -214,7 +214,7 @@ String decisionText(String status) {
     case 'refunded':
       return 'أُعيد المبلغ للعميل';
     case 'released':
-      return 'حُوِّل المبلغ للمتجر';
+      return 'حُوِّل المبلغ للبائع';
     default:
       return 'قيد المراجعة لدى الإدارة';
   }
@@ -234,7 +234,7 @@ Map? disputeOf(Map order) {
 String notificationText(String kind, Map order, bool isSeller) {
   final number = 'رقم ${arabicDigits('${order['id']}')}';
   final total = arabicPrice(order['total']);
-  final store = order['locations']['stores']?['business_name'] ?? 'المتجر';
+  final store = order['locations']['stores']?['business_name'] ?? 'البائع';
   final refunded = order['escrow'] == 'refunded';
   switch (kind) {
     case 'placed':
@@ -259,13 +259,13 @@ String notificationText(String kind, Map order, bool isSeller) {
     case 'done':
       return isSeller
           ? 'تم تسليم الطلب $number، أُضيف $total إلى رصيدك'
-          : 'تم استلام طلبك $number، حُوّل المبلغ للمتجر';
+          : 'تم استلام طلبك $number، حُوّل المبلغ للبائع';
     case 'disputed':
       return 'فُتح نزاع على الطلب $number';
     case 'dispute_refunded':
       return 'أعادت الإدارة مبلغ الطلب $number للعميل';
     case 'dispute_released':
-      return 'حوّلت الإدارة مبلغ الطلب $number للمتجر';
+      return 'حوّلت الإدارة مبلغ الطلب $number للبائع';
     default: // 'expired'
       return isSeller ? 'انتهت مهلة الطلب $number' : 'انتهت مهلة طلبك $number';
   }
@@ -287,8 +287,9 @@ String errorText(Object error) {
     'not_allowed': 'غير مسموح',
     // messages (see the messages migration)
     'not_seller': 'لا يمكن مراسلة هذا الحساب',
-    'chat_exists': 'لديك محادثة مع هذا المتجر',
-    'not_accepted': 'بانتظار قبول المتجر',
+    'chat_exists': 'لديك محادثة مع هذا البائع',
+    'not_accepted': 'بانتظار قبول البائع',
+    'bad_image': 'تعذّر إرسال الصورة، حاول مرة أخرى',
     'chat_blocked': 'المحادثة محظورة',
     'chat_deleted': 'حُذفت المحادثة',
     'empty_message': 'اكتب رسالة أولًا',

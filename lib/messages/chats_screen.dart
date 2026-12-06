@@ -152,7 +152,7 @@ class _ChatsScreenState extends State<ChatsScreen> {
             icon: Icons.chat_bubble_outline,
             text:
                 _error ??
-                'لا توجد رسائل بعد\nراسل أي متجر من صفحته على الخريطة',
+                'لا توجد رسائل بعد\nراسل أي بائع من صفحته على الخريطة',
           ),
         ],
       );
@@ -252,10 +252,10 @@ class _ChatsScreenState extends State<ChatsScreen> {
     var lastText = '';
     if (last != null && last['kind'] == 'accepted') {
       lastText = 'تم قبول طلب المراسلة';
-    } else if (last != null && last['sender'] == myId) {
-      lastText = 'أنت: ${last['body']}';
     } else if (last != null) {
-      lastText = last['body'];
+      // a picture's body is its path, so show "صورة" instead
+      final body = last['kind'] == 'image' ? 'صورة' : last['body'];
+      lastText = last['sender'] == myId ? 'أنت: $body' : body;
     }
     var status = '';
     if (chat['status'] == 'request' && iAmCustomer) status = 'بانتظار القبول';

@@ -10,6 +10,7 @@ import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/orders/notifications_screen.dart';
 import 'package:geo_ad/orders/order_status.dart';
 import 'package:geo_ad/orders/seller_order_card.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 
 // The "الطلبات" tab. Everyone sees "طلباتي"; a store also sees "الواردة"
 // (opened first). Reloads quietly every 5 seconds (no spinner), and
@@ -23,7 +24,7 @@ class OrdersScreen extends StatefulWidget {
 
 class _OrdersScreenState extends State<OrdersScreen> {
   final _db = Supabase.instance.client;
-  bool? _isBusiness; // null = not known yet
+  bool? _isBusiness; // can sell: a store or an individual seller; null = not known yet
   bool _showIncoming = true; // for a store: "الواردة" first
   List<Map<String, dynamic>>? _mine; // null = still loading
   List<Map<String, dynamic>> _incoming = [];
@@ -81,14 +82,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Future<void> loadOrders() async {
     final myId = _db.auth.currentUser!.id;
     try {
-      if (_isBusiness == null) {
-        final profile = await _db
-            .from('profiles')
-            .select('is_business')
-            .eq('id', myId)
-            .single();
-        _isBusiness = profile['is_business'];
-      }
+      // a store, or an individual who started selling (same escrow).
+      // Asked again until yes: she may tap "ابدأ البيع" while the app is open.
+      if (_isBusiness != true) _isBusiness = await canSell();
       final rows = await _db
           .from('orders')
           // order_codes: the database gives the code to the customer only
@@ -97,7 +93,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             // ones on their branches' orders (see the reviews migrations)
             // order_items → review_items: each product's stars, seller only
             '*, order_items(*, review_items(stars)), order_codes(code), reviews(*), '
-            'locations(name, stores(business_name)), disputes(*)',
+            'locations(name, stores(business_name, is_business)), disputes(*)',
           )
           .order('created_at', ascending: false);
       final mine = [
@@ -165,7 +161,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     setState(() => _showIncoming = s.first),
               ),
             ),
-          // the balance is the store's money: shown to the store only
+          // the balance is the seller's money: shown to sellers only
           if (incoming && _isBusiness == true && _mine != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

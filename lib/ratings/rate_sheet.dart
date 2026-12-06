@@ -77,7 +77,7 @@ class _RateSheetState extends State<RateSheet> {
             Text('قيّم تجربتك', style: theme.textTheme.headlineSmall),
             Text('$store، ${orderNumber(widget.order)}'),
             const SizedBox(height: 16),
-            Text('المتجر', style: theme.textTheme.titleMedium),
+            Text('البائع', style: theme.textTheme.titleMedium),
             for (final category in ratingCategories)
               StarPicker(
                 label: category[1],

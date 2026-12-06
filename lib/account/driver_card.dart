@@ -49,6 +49,8 @@ class _DriverCardState extends State<DriverCard> {
           .select('id, name, is_sharing, shared_at')
           .eq('type', 'mobile')
           .eq('driver_phone', widget.phone)
+          // An individual's own spot also has his phone; MySpotCard shows it.
+          .neq('owner', _db.auth.currentUser!.id)
           .order('created_at');
       if (!mounted) return;
       setState(() {
@@ -121,15 +123,7 @@ class _DriverCardState extends State<DriverCard> {
         branch['is_sharing'] = false;
         _saving = false;
       });
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('اسمح للتطبيق بالوصول لموقعك حتى يراك العملاء'),
-          action: SnackBarAction(
-            label: 'الإعدادات',
-            onPressed: Geolocator.openAppSettings,
-          ),
-        ),
-      );
+      showLocationNeeded(messenger);
       return;
     }
 

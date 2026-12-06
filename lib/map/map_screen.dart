@@ -12,6 +12,8 @@ import 'package:geo_ad/map/map_filters.dart';
 import 'package:geo_ad/map/map_pin.dart';
 import 'package:geo_ad/map/map_top_bar.dart';
 import 'package:geo_ad/map/my_position.dart';
+import 'package:geo_ad/seller/ad_form_screen.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 
 // Riyadh, where the camera starts before we know the customer's position.
 const riyadh = LatLng(24.7136, 46.6753);
@@ -38,13 +40,18 @@ class _MapScreenState extends State<MapScreen> {
   final _search = TextEditingController();
   GoogleMapController? _map;
   Timer? _timer;
+  bool _canSell = false; // shows "إعلان جديد" (stores and individual sellers)
 
   @override
   void initState() {
     super.initState();
     loadBranches();
     findMe();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => loadBranches());
+    checkCanSell();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      loadBranches();
+      if (!_canSell) checkCanSell(); // he may have tapped "ابدأ البيع" since
+    });
   }
 
   @override
@@ -69,7 +76,7 @@ class _MapScreenState extends State<MapScreen> {
       final rows = await _db
           .from('locations')
           .select(
-            '*, branch_hours(*), stores(business_name, business_logo), '
+            '*, branch_hours(*), stores(business_name, business_logo, is_business), '
             'ads(id, title, description, is_active, '
             'products(id, name, price, is_service, image_path, category_id, categories(parent_id), '
             'product_locations(location_id, quantity)))',
@@ -128,6 +135,26 @@ class _MapScreenState extends State<MapScreen> {
   void setRadius(int km) {
     setState(() => _radiusKm = km);
     fitCircle();
+  }
+
+  // Shows the "إعلان جديد" button if I can sell. On failure it stays hidden.
+  Future<void> checkCanSell() async {
+    try {
+      final yes = await canSell();
+      if (mounted && yes != _canSell) setState(() => _canSell = yes);
+    } catch (_) {}
+  }
+
+  // Opens the new-ad form, the same as "إعلان جديد" in إعلاناتي.
+  // After saving, says so and reloads the pins.
+  Future<void> openAdForm() async {
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const AdFormScreen()));
+    if (saved != true || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('تم نشر الإعلان')));
+    loadBranches();
   }
 
   // Opens the branch's sheet and moves the camera smoothly so the pin sits
@@ -191,8 +218,10 @@ class _MapScreenState extends State<MapScreen> {
             ),
             onMapCreated: onMapCreated,
             // Keeps the circle and the camera clear of the top controls.
+            // The bottom padding lifts the Google logo above "إعلان جديد".
             padding: EdgeInsets.only(
               top: MediaQuery.paddingOf(context).top + 192,
+              bottom: _canSell ? 72 : 0,
             ),
             myLocationEnabled: true,
             myLocationButtonEnabled: false, // we have our own "موقعي"
@@ -232,7 +261,7 @@ class _MapScreenState extends State<MapScreen> {
               }),
             ),
           ),
-          // Bottom start corner (right in Arabic), away from the Google logo.
+          // Bottom start corner (right in Arabic).
           PositionedDirectional(
             start: 16,
             bottom: 16,
@@ -241,6 +270,22 @@ class _MapScreenState extends State<MapScreen> {
               onPressed: findMe,
               icon: const Icon(Icons.my_location),
               label: const Text('موقعي'),
+            ),
+          ),
+          // Bottom end corner (left in Arabic): sellers only.
+          PositionedDirectional(
+            end: 16,
+            bottom: 16,
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              child: _canSell
+                  ? FloatingActionButton.extended(
+                      heroTag: null, // two buttons on one screen
+                      onPressed: openAdForm,
+                      icon: const Icon(Icons.add),
+                      label: const Text('إعلان جديد'),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
         ],

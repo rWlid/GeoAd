@@ -39,7 +39,10 @@ class StoreScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           BranchHeader(branch: branch, myPosition: myPosition),
-          if (address != null && address.isNotEmpty) ...[
+          // An individual's place is already in the header ("في: …").
+          if (!isIndividualSpot(branch) &&
+              address != null &&
+              address.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(address),
           ],
@@ -83,7 +86,9 @@ class StoreScreen extends StatelessWidget {
                   minimumSize: const Size.fromHeight(48),
                 ),
                 icon: const Icon(Icons.shopping_bag),
-                label: const Text('اطلب من هذا الفرع'),
+                label: Text(
+                  isIndividualSpot(branch) ? 'اطلب الآن' : 'اطلب من هذا الفرع',
+                ),
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -183,7 +188,7 @@ class _MessageStoreButtonState extends State<MessageStoreButton> {
         builder: (_) => ChatScreen(
           chatId: chat?['id'],
           branchId: widget.branch['id'],
-          otherName: widget.branch['stores']?['business_name'] ?? 'المتجر',
+          otherName: widget.branch['stores']?['business_name'] ?? 'البائع',
         ),
       ),
     );
@@ -200,7 +205,9 @@ class _MessageStoreButtonState extends State<MessageStoreButton> {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.chat_bubble_outline),
-      label: const Text('راسل المتجر'),
+      label: Text(
+        isIndividualSpot(widget.branch) ? 'راسل البائع' : 'راسل المتجر',
+      ),
       onPressed: _loading ? null : openChat,
     );
   }

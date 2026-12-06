@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 // Returns the phone's current position, or null when location is off,
@@ -21,4 +22,17 @@ Future<Position?> getMyPosition() async {
   } catch (_) {
     return null;
   }
+}
+
+// Tells the user to allow location, with a button to the app's settings.
+void showLocationNeeded(ScaffoldMessengerState messenger) {
+  messenger.showSnackBar(
+    const SnackBar(
+      content: Text('اسمح للتطبيق بالوصول لموقعك حتى يراك العملاء'),
+      action: SnackBarAction(
+        label: 'الإعدادات',
+        onPressed: Geolocator.openAppSettings,
+      ),
+    ),
+  );
 }

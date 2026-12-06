@@ -99,8 +99,12 @@ class _BranchSheetState extends State<BranchSheet> {
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: openStore,
-          icon: const Icon(Icons.storefront),
-          label: const Text('زيارة المتجر'),
+          icon: Icon(
+            isIndividualSpot(widget.branch) ? Icons.person : Icons.storefront,
+          ),
+          label: Text(
+            isIndividualSpot(widget.branch) ? 'صفحة البائع' : 'زيارة المتجر',
+          ),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
         ),
         const SizedBox(height: 24),
@@ -119,11 +123,18 @@ class _BranchSheetState extends State<BranchSheet> {
         if (hidden.isNotEmpty && !_showAll)
           TextButton(
             onPressed: () => setState(() => _showAll = true),
-            child: Text('عرض كل عروض المتجر (${arabicDigits('$total')})'),
+            child: Text(
+              'عرض كل عروض ${isIndividualSpot(widget.branch) ? 'البائع' : 'المتجر'} (${arabicDigits('$total')})',
+            ),
           ),
         if (_showAll) ...[
           const Divider(height: 32),
-          Text('عروض أخرى في المتجر', style: theme.textTheme.titleSmall),
+          Text(
+            isIndividualSpot(widget.branch)
+                ? 'عروض أخرى لدى البائع'
+                : 'عروض أخرى في المتجر',
+            style: theme.textTheme.titleSmall,
+          ),
           const SizedBox(height: 8),
           for (final ad in hidden)
             AdRow(ad: ad, products: ad['products'], onTap: () => openAd(ad)),
@@ -149,6 +160,8 @@ class BranchHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isFixed = branch['type'] == 'fixed';
+    final isPerson = isIndividualSpot(branch);
+    final address = branch['address'] as String?;
     final store = branch['stores'] as Map?;
     final logo = store?['business_logo'] as String?;
     return Column(
@@ -161,7 +174,9 @@ class BranchHeader extends StatelessWidget {
               backgroundImage: logo == null
                   ? null
                   : NetworkImage(imageUrl(logo)),
-              child: logo == null ? const Icon(Icons.storefront) : null,
+              child: logo == null
+                  ? Icon(isPerson ? Icons.person : Icons.storefront)
+                  : null,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -172,7 +187,11 @@ class BranchHeader extends StatelessWidget {
                     store?['business_name'] ?? '',
                     style: theme.textTheme.titleLarge,
                   ),
-                  Text(branch['name'] ?? ''),
+                  // A person: where he is, not a branch name.
+                  if (isPerson)
+                    Text(address == null ? 'موقع مباشر' : 'في: $address')
+                  else
+                    Text(branch['name'] ?? ''),
                 ],
               ),
             ),
@@ -187,11 +206,21 @@ class BranchHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  isFixed ? Icons.storefront : Icons.local_shipping,
+                  isPerson
+                      ? Icons.person
+                      : isFixed
+                      ? Icons.storefront
+                      : Icons.local_shipping,
                   size: 18,
                 ),
                 const SizedBox(width: 4),
-                Text(isFixed ? 'فرع ثابت' : 'فرع متنقل'),
+                Text(
+                  isPerson
+                      ? 'بائع فرد'
+                      : isFixed
+                      ? 'فرع ثابت'
+                      : 'فرع متنقل',
+                ),
               ],
             ),
             statusLabel(),
@@ -211,6 +240,10 @@ class BranchHeader extends StatelessWidget {
         isActive: isOpen,
         text: isOpen ? 'مفتوح الآن' : 'مغلق الآن',
       );
+    }
+    // Parked at a saved place: no "last update", he is not moving.
+    if (branch['place_id'] != null) {
+      return const StatusLabel(isActive: true, text: 'متواجد الآن');
     }
     final minutes = DateTime.now()
         .difference(DateTime.parse(branch['shared_at']))
