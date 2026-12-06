@@ -141,7 +141,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final incoming = _isBusiness == true && _showIncoming;
+    // a store, or someone whose number is on a branch and got its orders
+    final hasIncoming = _isBusiness == true || _incoming.isNotEmpty;
+    final incoming = hasIncoming && _showIncoming;
     return Scaffold(
       appBar: AppBar(
         title: const Text('الطلبات'),
@@ -150,7 +152,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ),
       body: Column(
         children: [
-          if (_isBusiness == true)
+          if (hasIncoming)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: SegmentedButton<bool>(
@@ -163,7 +165,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     setState(() => _showIncoming = s.first),
               ),
             ),
-          if (incoming && _mine != null)
+          // the balance is the store's money: shown to the store only
+          if (incoming && _isBusiness == true && _mine != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Text(

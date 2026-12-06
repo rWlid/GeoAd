@@ -13,12 +13,12 @@ class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
     required this.chatId,
-    required this.sellerId,
+    this.branchId,
     required this.otherName,
   });
 
   final int? chatId; // null = no chat with this store yet
-  final String sellerId;
+  final int? branchId; // the branch I message from, to start a new chat
   final String otherName;
 
   @override
@@ -102,7 +102,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (_chatId == null) {
         _chatId = await _db.rpc(
           'start_chat',
-          params: {'p_seller': widget.sellerId, 'p_body': _text.text},
+          params: {'p_branch': widget.branchId, 'p_body': _text.text},
         );
       } else {
         await _db.rpc(

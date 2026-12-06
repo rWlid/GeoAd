@@ -137,12 +137,14 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
     setState(() => _showPlaceError = _isFixed && _place == null);
     if (!fieldsOk || _showPlaceError) return;
 
-    // A new driver number is confirmed with the code sent to the driver.
-    final driverPhone = latinDigits(_driverPhone.text.trim());
-    if (!_isFixed && driverPhone != widget.branch?['driver_phone']) {
+    // The branch number gets the branch's orders and messages, so a new
+    // number is confirmed with the code sent to it (fixed and mobile).
+    final phone = latinDigits((_isFixed ? _phone : _driverPhone).text.trim());
+    final oldPhone = widget.branch?[_isFixed ? 'phone' : 'driver_phone'];
+    if (phone != oldPhone) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (_) => _DriverCodeDialog(phone: driverPhone),
+        builder: (_) => _PhoneCodeDialog(phone: phone),
       );
       if (confirmed != true || !mounted) return;
     }
@@ -155,11 +157,11 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
         'address': _address.text.trim(),
       };
       if (_isFixed) {
-        data['phone'] = latinDigits(_phone.text.trim());
+        data['phone'] = phone;
         data['lat'] = _place!.latitude;
         data['lng'] = _place!.longitude;
       } else {
-        data['driver_phone'] = driverPhone;
+        data['driver_phone'] = phone;
       }
 
       var id = widget.branch?['id'];
@@ -235,7 +237,9 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
               decoration: InputDecoration(
                 labelText: _isFixed ? 'رقم جوال الفرع' : 'رقم جوال السائق',
                 hintText: '05XXXXXXXX',
-                helperText: _isFixed ? null : 'يظهر له الفرع عند دخوله بهذا الرقم. إذا كنت تقوده بنفسك اكتب رقمك',
+                helperText: _isFixed
+                    ? 'صاحب هذا الرقم يستقبل طلبات الفرع ورسائله. إذا كنت تديره بنفسك اكتب رقمك'
+                    : 'صاحب هذا الرقم يستقبل طلبات الفرع ورسائله ويشارك موقعه. إذا كنت تقوده بنفسك اكتب رقمك',
                 helperMaxLines: 2,
                 border: const OutlineInputBorder(),
               ),
@@ -359,19 +363,19 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
   }
 }
 
-// Asks the owner for the code we "sent" to the driver's phone; the owner
-// gets it from the driver. Fake for now: no SMS is sent and the code is
-// always fakeCode. Later: send a real SMS here and check it on the server.
-class _DriverCodeDialog extends StatefulWidget {
-  const _DriverCodeDialog({required this.phone});
+// Asks the owner for the code we "sent" to the branch number; the owner
+// gets it from the person with that number. Fake for now: no SMS is sent
+// and the code is always fakeCode. Later: send a real SMS here and check it on the server.
+class _PhoneCodeDialog extends StatefulWidget {
+  const _PhoneCodeDialog({required this.phone});
 
   final String phone;
 
   @override
-  State<_DriverCodeDialog> createState() => _DriverCodeDialogState();
+  State<_PhoneCodeDialog> createState() => _PhoneCodeDialogState();
 }
 
-class _DriverCodeDialogState extends State<_DriverCodeDialog> {
+class _PhoneCodeDialogState extends State<_PhoneCodeDialog> {
   final _code = TextEditingController();
   String? _error;
 
@@ -393,12 +397,12 @@ class _DriverCodeDialogState extends State<_DriverCodeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('تأكيد رقم السائق'),
+      title: const Text('تأكيد رقم الفرع'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'أرسلنا رمز تحقق إلى ${widget.phone}. اطلبه من السائق واكتبه هنا',
+            'أرسلنا رمز تحقق إلى ${widget.phone}. اطلبه من صاحب الرقم واكتبه هنا',
           ),
           const SizedBox(height: 16),
           TextField(
