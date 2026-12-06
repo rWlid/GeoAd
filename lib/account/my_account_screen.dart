@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geo_ad/shared/ad_row.dart';
 import 'package:geo_ad/seller/branches_screen.dart';
 import 'package:geo_ad/account/driver_card.dart';
+import 'package:geo_ad/account/edit_account_screen.dart';
 import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/seller/my_products_screen.dart';
 import 'package:geo_ad/seller/sales_stats_screen.dart';
@@ -19,12 +20,28 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   final _db = Supabase.instance.client;
+  late Future<Map<String, dynamic>> _profile = _loadProfile();
+
   // قراءة بيانات الحساب: لعرض حقل إضافي أضف اسمه داخل select
-  late final Future<Map<String, dynamic>> _profile = _db
-      .from('profiles')
-      .select('name, phone, email, is_business')
-      .eq('id', _db.auth.currentUser!.id)
-      .single();
+  Future<Map<String, dynamic>> _loadProfile() {
+    return _db
+        .from('profiles')
+        .select('name, phone, email, is_business, business_name, business_logo')
+        .eq('id', _db.auth.currentUser!.id)
+        .single();
+  }
+
+  // Opens "تعديل الحساب". After a save, reloads the card and says so.
+  Future<void> _editAccount(Map<String, dynamic> profile) async {
+    final bool? saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditAccountScreen(profile: profile)),
+    );
+    if (saved != true || !mounted) return;
+    setState(() => _profile = _loadProfile());
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('تم حفظ التغييرات')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,23 +59,56 @@ class _AccountScreenState extends State<AccountScreen> {
           final name = snapshot.data!['name'] as String;
           final phone = snapshot.data!['phone'] as String;
           final isBusiness = snapshot.data!['is_business'] as bool;
+          final businessName = snapshot.data!['business_name'] as String?;
+          final logo = snapshot.data!['business_logo'] as String?;
+          final theme = Theme.of(context);
 
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // My card: tap it (or the button) to edit the account.
               Card(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.all(32),
-                  child: Column(
-                    children: [
-                      const CircleAvatar(
-                        radius: 36,
-                        child: Icon(Icons.person, size: 36),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(name, style: Theme.of(context).textTheme.titleLarge),
-                      Text(phone),
-                    ],
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _editAccount(snapshot.data!),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(32),
+                    child: Column(
+                      children: [
+                        // My photo or store logo, else an icon.
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundImage: logo != null
+                              ? NetworkImage(imageUrl(logo))
+                              : null,
+                          child: logo != null
+                              ? null
+                              : Icon(
+                                  isBusiness ? Icons.storefront : Icons.person,
+                                  size: 36,
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(name, style: theme.textTheme.titleLarge),
+                        if (isBusiness && businessName != null)
+                          Text(
+                            businessName,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        Text(phone),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('تعديل الحساب'),
+                            onPressed: () => _editAccount(snapshot.data!),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
