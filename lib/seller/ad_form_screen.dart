@@ -430,12 +430,6 @@ class _AdFormScreenState extends State<AdFormScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'اضغط على أي جزء لتغييره',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
       ],
     );
   }
