@@ -5,6 +5,11 @@ import 'package:geo_ad/seller/ad_form_screen.dart';
 import 'package:geo_ad/admin/admin_widgets.dart';
 import 'package:geo_ad/shared/branch_status.dart';
 
+// Tells إعلاناتي that an ad was added from somewhere else (the map's
+// "أضف إعلان" button). The tab lives in the IndexedStack, so it stays
+// built and would not reload by itself; adding 1 makes it reload.
+final myAdsChanged = ValueNotifier<int>(0);
+
 // The store owner's ads, newest first. Each card has an on/off switch
 // that shows or hides the ad on the map. Tap or swipe left to edit,
 // swipe right to delete.
@@ -26,6 +31,13 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
   void initState() {
     super.initState();
     loadMyAds();
+    myAdsChanged.addListener(loadMyAds);
+  }
+
+  @override
+  void dispose() {
+    myAdsChanged.removeListener(loadMyAds);
+    super.dispose();
   }
 
   // Checks the account is a store, then loads my ads with their

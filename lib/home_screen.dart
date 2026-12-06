@@ -18,6 +18,7 @@ import 'package:geo_ad/orders/orders_screen.dart';
 final homeTab = ValueNotifier<int>(1);
 const ordersTab = 2;
 const messagesTab = 3;
+const myAdsTab = 4;
 
 // How many notifications I haven't read: the red badge on "الطلبات" and
 // on the bell. The notifications screen sets it to 0.
