@@ -103,7 +103,12 @@ class _ProfileGateState extends State<_ProfileGate> {
         .select('name')
         .eq('id', user.id)
         .maybeSingle();
-    final Object? name = row?['name'];
+    Object? name = row?['name'];
+    // A number that a store put on a branch skips the form: the database
+    // names the account after the branch (see claim_branch_account).
+    if (name is! String || name.trim().isEmpty) {
+      name = await db.rpc('claim_branch_account');
+    }
     if (name is! String || name.trim().isEmpty) return 'profile';
     _name = name.trim();
     return 'home';
