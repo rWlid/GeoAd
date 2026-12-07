@@ -60,6 +60,56 @@ class _AccountScreenState extends State<AccountScreen> {
       ..showSnackBar(const SnackBar(content: Text('تم حفظ التغييرات')));
   }
 
+  // "حذف الحساب": asks first; the database refuses while an order is open
+  // (see delete_my_account). Then signs out, and main.dart shows sign in.
+  Future<void> _deleteAccount() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف الحساب'),
+        content: const Text(
+          'سيُحذف حسابك وكل بياناته (إعلاناتك ومنتجاتك وفروعك ومحادثاتك) '
+          'ولا يمكن استرجاعه. هل أنت متأكد؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await _db.rpc('delete_my_account');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '$e'.contains('open_orders')
+                  ? 'لا يمكن حذف الحساب وعندك طلبات جارية'
+                  : 'تعذّر حذف الحساب',
+            ),
+          ),
+        );
+      return;
+    }
+    // The sign-in is gone on the server; only clear it on this phone.
+    try {
+      await _db.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -233,6 +283,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 label: const Text('تسجيل الخروج'),
                 // main.dart hears the sign out and shows the sign in screen.
                 onPressed: () => _db.auth.signOut(),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                icon: const Icon(Icons.delete_forever_outlined),
+                label: const Text('حذف الحساب'),
+                onPressed: _deleteAccount,
               ),
             ],
           );

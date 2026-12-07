@@ -83,6 +83,7 @@ class _AdFormScreenState extends State<AdFormScreen> {
           .from('locations')
           .select('id, name, type, is_sharing, driver_phone')
           .eq('owner', userId)
+          .isFilter('deleted_at', null)
           .order('created_at');
       // my spots used by my other ads
       final taken = !isIndividual

@@ -57,6 +57,7 @@ class _BranchesScreenState extends State<BranchesScreen> {
           .from('locations')
           .select('*, branch_hours(*)')
           .eq('owner', _db.auth.currentUser!.id)
+          .isFilter('deleted_at', null)
           .order('created_at');
       if (!mounted) return;
       setState(() {
@@ -101,14 +102,16 @@ class _BranchesScreenState extends State<BranchesScreen> {
     openForm(null, type);
   }
 
-  // Asks before deleting, because the branch also leaves its ads.
+  // Asks before deleting, because the branch also leaves its ads and
+  // frees its number.
   Future<bool> confirmDelete(Map<String, dynamic> branch) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('حذف الفرع'),
         content: Text(
-          'سيُحذف "${branch['name']}" ولن يظهر في إعلاناتك. هل أنت متأكد؟',
+          'سيُحذف "${branch['name']}" ولن يظهر في إعلاناتك، '
+          'ويُفك ربط رقم الفرع فيقدر صاحبه يسوي حسابه الخاص. هل أنت متأكد؟',
         ),
         actions: [
           TextButton(
@@ -132,12 +135,17 @@ class _BranchesScreenState extends State<BranchesScreen> {
   Future<void> deleteBranch(Map<String, dynamic> branch) async {
     setState(() => _branches!.remove(branch));
     try {
-      await _db.from('locations').delete().eq('id', branch['id']);
+      // The database frees the branch's number too (see delete_branch).
+      await _db.rpc('delete_branch', params: {'p_branch': branch['id']});
       if (!mounted) return;
       showMessage('تم حذف "${branch['name']}"');
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      showMessage('تعذّر حذف الفرع');
+      showMessage(
+        '$e'.contains('open_orders')
+            ? 'لا يمكن حذف الفرع وعنده طلبات جارية'
+            : 'تعذّر حذف الفرع',
+      );
       loadBranches();
     }
   }

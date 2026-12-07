@@ -91,6 +91,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
         .from('locations')
         .select('id, name, driver_phone')
         .eq('owner', myId)
+        .isFilter('deleted_at', null)
         .order('created_at');
     if (!mounted) return;
     setState(() {

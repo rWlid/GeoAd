@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/shared/ad_row.dart';
 import 'package:geo_ad/shared/branch_status.dart';
@@ -6,6 +7,7 @@ import 'package:geo_ad/orders/dispute_sheet.dart';
 import 'package:geo_ad/orders/handover_dialog.dart';
 import 'package:geo_ad/ratings/order_review_box.dart';
 import 'package:geo_ad/orders/order_status.dart';
+import 'package:geo_ad/messages/chat_screen.dart';
 
 // One incoming order for the seller: number, branch, items (with the
 // branch's current stock on a new order), total, status, time left, and
@@ -92,6 +94,40 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
     return null;
   }
 
+  // "راسل المشتري": the database opens (or starts) my chat with this
+  // order's buyer (see open_order_chat), then the chat screen shows it.
+  Future<void> messageBuyer() async {
+    final db = Supabase.instance.client;
+    setState(() => _busy = true);
+    try {
+      final chatId = await db.rpc(
+        'open_order_chat',
+        params: {'p_order': widget.order['id']},
+      ) as int;
+      final chat = await db
+          .from('chats')
+          .select('customer_name')
+          .eq('id', chatId)
+          .single();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            chatId: chatId,
+            otherName: chat['customer_name'] as String,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر فتح المحادثة')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -138,6 +174,19 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
                   ),
                   onPressed: handOver,
                   child: const Text('تسليم الطلب'),
+                ),
+              ),
+            // A buyer who deleted the account has no chat.
+            if (order['customer'] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: const Text('راسل المشتري'),
+                  onPressed: _busy ? null : messageBuyer,
                 ),
               ),
           ],

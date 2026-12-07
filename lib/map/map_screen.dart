@@ -80,7 +80,8 @@ class _MapScreenState extends State<MapScreen> {
             'ads(id, title, description, is_active, '
             'products(id, name, price, is_service, image_path, category_id, categories(parent_id), '
             'product_locations(location_id, quantity)))',
-          );
+          )
+          .isFilter('deleted_at', null);
       if (!mounted) return;
       setState(() {
         _branches = rows;

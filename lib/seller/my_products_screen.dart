@@ -41,6 +41,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
           .from('locations')
           .select('id, name')
           .eq('owner', me)
+          .isFilter('deleted_at', null)
           .order('created_at');
       final profile = await _db
           .from('profiles')
