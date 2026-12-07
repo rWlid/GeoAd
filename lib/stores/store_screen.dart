@@ -9,6 +9,7 @@ import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/messages/chat_screen.dart';
 import 'package:geo_ad/orders/order_screen.dart';
 import 'package:geo_ad/orders/order_status.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 import 'package:geo_ad/stores/store_rating_card.dart';
 
 // The full store page for one branch: the same header as the sheet, the
@@ -81,20 +82,29 @@ class StoreScreen extends StatelessWidget {
                 MessageStoreButton(branch: branch),
                 const SizedBox(height: 8),
               ],
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                icon: const Icon(Icons.shopping_bag),
-                label: Text(
-                  isIndividualSpot(branch) ? 'اطلب الآن' : 'اطلب من هذا الفرع',
-                ),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => OrderScreen(branch: branch),
-                  ),
-                ),
+              // a store only sells, so it gets no order button
+              FutureBuilder<bool>(
+                future: isStore(),
+                builder: (context, snapshot) {
+                  if (snapshot.data != false) return const SizedBox.shrink();
+                  return FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    icon: const Icon(Icons.shopping_bag),
+                    label: Text(
+                      isIndividualSpot(branch)
+                          ? 'اطلب الآن'
+                          : 'اطلب من هذا الفرع',
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OrderScreen(branch: branch),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

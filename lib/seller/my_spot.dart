@@ -20,6 +20,17 @@ bool isLiveSpot(Map spot) => spot['driver_phone'] != null;
 String spotLabel(Map spot) =>
     isLiveSpot(spot) ? 'موقعي المباشر' : 'مكاني الثابت';
 
+// True when I'm a store. A store only sells; it can't order.
+Future<bool> isStore() async {
+  final db = Supabase.instance.client;
+  final profile = await db
+      .from('profiles')
+      .select('is_business')
+      .eq('id', db.auth.currentUser!.id)
+      .single();
+  return profile['is_business'] == true;
+}
+
 // True when I can sell: a store, or an individual who started selling
 // (he has a spot). Only reads; never creates the spot.
 Future<bool> canSell() async {

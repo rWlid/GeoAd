@@ -277,6 +277,7 @@ String errorText(Object error) {
   if (error is! PostgrestException) return 'تعذّر الاتصال، حاول مرة أخرى';
   const lines = {
     'own_store': 'لا يمكنك الطلب من متجرك',
+    'store_cannot_buy': 'المتجر يبيع فقط ولا يمكنه الطلب',
     'empty_order': 'اختر منتجًا واحدًا على الأقل',
     'not_available': 'المنتج لم يعد متوفرًا في هذا الفرع',
     'out_of_stock': 'الكمية غير متوفرة الآن',
