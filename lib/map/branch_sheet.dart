@@ -210,7 +210,7 @@ class BranchHeader extends StatelessWidget {
                       ? Icons.person
                       : isFixed
                       ? Icons.storefront
-                      : Icons.local_shipping,
+                      : Icons.share_location,
                   size: 18,
                 ),
                 const SizedBox(width: 4),

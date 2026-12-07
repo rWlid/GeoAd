@@ -224,7 +224,7 @@ class _ShareCard extends StatelessWidget {
         child: Column(
           children: [
             ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.local_shipping)),
+              leading: const CircleAvatar(child: Icon(Icons.share_location)),
               title: Text(
                 branch['name'] ?? '',
                 style: Theme.of(context).textTheme.titleMedium,

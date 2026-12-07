@@ -20,7 +20,7 @@ Future<String?> askBranchType(BuildContext context) {
             onTap: () => Navigator.pop(context, 'fixed'),
           ),
           ListTile(
-            leading: const Icon(Icons.local_shipping),
+            leading: const Icon(Icons.share_location),
             title: const Text('فرع متنقل'),
             subtitle: const Text('عربة أو بائع يتنقل، موقعه من جوال السائق'),
             onTap: () => Navigator.pop(context, 'mobile'),
@@ -239,7 +239,7 @@ class _BranchCard extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         onTap: onTap,
         leading: CircleAvatar(
-          child: Icon(isFixed ? Icons.storefront : Icons.local_shipping),
+          child: Icon(isFixed ? Icons.storefront : Icons.share_location),
         ),
         title: Text(branch['name'] ?? ''),
         subtitle: Text(

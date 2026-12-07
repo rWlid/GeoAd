@@ -422,7 +422,7 @@ class _AdFormScreenState extends State<AdFormScreen> {
         for (final b in _branches!)
           CheckboxListTile(
             secondary: Icon(
-              b['type'] == 'fixed' ? Icons.storefront : Icons.local_shipping,
+              b['type'] == 'fixed' ? Icons.storefront : Icons.share_location,
             ),
             title: Text(b['name'] ?? ''),
             subtitle: b['type'] == 'fixed'

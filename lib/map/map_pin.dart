@@ -95,7 +95,7 @@ Future<BitmapDescriptor> pinIcon({
   // 4. The icon. An icon is a letter of the icon font, so we write it.
   final icon = switch (kind) {
     'fixed' => Icons.storefront,
-    'mobile' => Icons.local_shipping,
+    'mobile' => Icons.share_location,
     'person-live' => Icons.directions_walk,
     _ => Icons.person_pin_circle,
   };
