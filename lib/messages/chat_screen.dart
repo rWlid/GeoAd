@@ -62,6 +62,9 @@ class _ChatScreenState extends State<ChatScreen> {
   // closes the screen and says so.
   Future<void> loadChat() async {
     openChatId.value = _chatId; // no banner for the chat I am looking at
+    // Opened from a store or an order with no chat yet: the seller may have
+    // started one meanwhile, so look for it and show it.
+    if (_chatId == null) await findChat();
     if (_chatId == null) return;
     try {
       final chat = await _db
@@ -96,10 +99,31 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  // My chat with whoever runs this branch, if there is one already.
+  Future<void> findChat() async {
+    if (widget.branchId == null) return;
+    try {
+      final seller = await _db.rpc(
+        'branch_runner',
+        params: {'p_branch': widget.branchId},
+      );
+      final chat = await _db
+          .from('chats')
+          .select('id')
+          .eq('seller', seller)
+          .eq('customer', _myId)
+          .maybeSingle();
+      if (chat != null) _chatId = chat['id'] as int;
+    } catch (_) {
+      // No connection: the next reload tries again.
+    }
+  }
+
   // Sends what I typed. The first message starts the chat (a request).
   Future<void> send() async {
     setState(() => _busy = true);
     try {
+      if (_chatId == null) await findChat();
       if (_chatId == null) {
         _chatId = await _db.rpc(
           'start_chat',

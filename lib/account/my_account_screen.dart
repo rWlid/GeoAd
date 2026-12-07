@@ -53,8 +53,10 @@ class _AccountScreenState extends State<AccountScreen> {
     final bool? saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => EditAccountScreen(profile: profile)),
     );
-    if (saved != true || !mounted) return;
+    if (!mounted) return;
+    // Always reload, so a saved name shows at once.
     setState(() => _profile = _loadProfile());
+    if (saved != true) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('تم حفظ التغييرات')));

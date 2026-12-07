@@ -39,12 +39,22 @@ class _ChatsScreenState extends State<ChatsScreen> {
       (_) => reloadIfOpen(),
     );
     homeTab.addListener(reloadIfOpen);
+    openChatRequest.addListener(openRequestedChat);
+  }
+
+  // An order asked to open a chat here: open it on top of the list.
+  void openRequestedChat() {
+    final chat = openChatRequest.value;
+    if (chat == null) return;
+    openChatRequest.value = null;
+    openChat(chat);
   }
 
   @override
   void dispose() {
     _reloadTimer?.cancel();
     homeTab.removeListener(reloadIfOpen);
+    openChatRequest.removeListener(openRequestedChat);
     super.dispose();
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/shared/branch_status.dart';
@@ -113,6 +114,53 @@ class _DisputeChatScreenState extends State<DisputeChatScreen> {
     setState(() => _busy = false);
   }
 
+  // Sends a picture: gallery or camera, made small, uploaded to my
+  // dispute folder, then sent as a message (like the normal chat).
+  Future<void> sendPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('اختيار من الاستوديو'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('التقاط صورة'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1200,
+      imageQuality: 75,
+    );
+    if (file == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final path = '$_myId/dispute/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await _db.storage
+          .from('images')
+          .uploadBinary(path, await file.readAsBytes());
+      await _db.rpc('send_dispute_image', params: {
+        'p_dispute': widget.disputeId,
+        'p_path': path,
+      });
+      await loadChat();
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   // Who sent a message, from its sender id: "العميل", "المتجر" or else
   // "الإدارة".
   String senderLabel(Map message) {
@@ -184,6 +232,10 @@ class _DisputeChatScreenState extends State<DisputeChatScreen> {
         padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
         child: Row(
           children: [
+            IconButton(
+              icon: const Icon(Icons.photo_camera_outlined),
+              onPressed: _busy ? null : sendPhoto,
+            ),
             Expanded(
               child: TextField(
                 controller: _text,

@@ -7,7 +7,7 @@ import 'package:geo_ad/orders/dispute_sheet.dart';
 import 'package:geo_ad/orders/handover_dialog.dart';
 import 'package:geo_ad/ratings/order_review_box.dart';
 import 'package:geo_ad/orders/order_status.dart';
-import 'package:geo_ad/messages/chat_screen.dart';
+import 'package:geo_ad/home_screen.dart';
 
 // One incoming order for the seller: number, branch, items (with the
 // branch's current stock on a new order), total, status, time left, and
@@ -104,21 +104,11 @@ class _SellerOrderCardState extends State<SellerOrderCard> {
         'open_order_chat',
         params: {'p_order': widget.order['id']},
       ) as int;
-      final chat = await db
-          .from('chats')
-          .select('customer_name')
-          .eq('id', chatId)
-          .single();
+      final chat = await db.from('chats').select().eq('id', chatId).single();
       if (!mounted) return;
       setState(() => _busy = false);
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ChatScreen(
-            chatId: chatId,
-            otherName: chat['customer_name'] as String,
-          ),
-        ),
-      );
+      showChat(chat); // the same chat as in "الرسائل"
+
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);

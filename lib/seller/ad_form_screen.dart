@@ -116,6 +116,17 @@ class _AdFormScreenState extends State<AdFormScreen> {
         _takenSpotIds = {for (final row in taken) row['location_id'] as int};
         _loadError = null;
       });
+      // A new ad for an individual whose spots all hold an ad: no room.
+      final full = isIndividual &&
+          widget.ad == null &&
+          branches.isNotEmpty &&
+          branches.every((b) => _takenSpotIds.contains(b['id']));
+      if (full) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('وصلت الحد الأقصى من الإعلانات'),
+        ));
+        Navigator.of(context).pop();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(

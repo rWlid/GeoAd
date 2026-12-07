@@ -144,6 +144,7 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
               padding: const EdgeInsets.only(top: 12),
               child: MessageStoreButton(
                 branch: {...branch, 'id': order['location_id']},
+                fromOrder: true,
               ),
             ),
             if (status == 'pending' || status == 'accepted' || status == 'paid')

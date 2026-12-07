@@ -7,6 +7,7 @@ import 'package:geo_ad/shared/ad_row.dart';
 import 'package:geo_ad/map/branch_sheet.dart';
 import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/messages/chat_screen.dart';
+import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/orders/order_screen.dart';
 import 'package:geo_ad/orders/order_status.dart';
 import 'package:geo_ad/seller/my_spot.dart';
@@ -154,9 +155,15 @@ class StoreScreen extends StatelessWidget {
 // is one (even a blocked one), else an empty chat for my first message.
 // It is off with a spinner while it looks, so a double tap opens one chat.
 class MessageStoreButton extends StatefulWidget {
-  const MessageStoreButton({super.key, required this.branch});
+  const MessageStoreButton({
+    super.key,
+    required this.branch,
+    this.fromOrder = false,
+  });
 
   final Map branch;
+  // On an order card: an existing chat opens in "الرسائل".
+  final bool fromOrder;
 
   @override
   State<MessageStoreButton> createState() => _MessageStoreButtonState();
@@ -179,7 +186,7 @@ class _MessageStoreButtonState extends State<MessageStoreButton> {
       );
       chat = await _db
           .from('chats')
-          .select('id')
+          .select()
           .eq('seller', seller)
           .eq('customer', _db.auth.currentUser!.id)
           .maybeSingle();
@@ -192,6 +199,10 @@ class _MessageStoreButtonState extends State<MessageStoreButton> {
     }
     if (!mounted) return;
     setState(() => _loading = false);
+    if (widget.fromOrder && chat != null) {
+      showChat(chat); // the same chat as in "الرسائل"
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(

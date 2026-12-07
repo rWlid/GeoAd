@@ -34,6 +34,16 @@ final unreadChats = ValueNotifier<int>(0);
 // The chat on screen now (set by the chat screen): no banner for it.
 final openChatId = ValueNotifier<int?>(null);
 
+// The chat to open in "الرسائل" (from an order's chat button). The
+// chats screen opens it, then sets it back to null.
+final openChatRequest = ValueNotifier<Map?>(null);
+
+// Moves to "الرسائل" and opens this chat there.
+void showChat(Map chat) {
+  homeTab.value = messagesTab;
+  openChatRequest.value = chat;
+}
+
 // Opens "الطلبات" on one order.
 void showOrder(int orderId) {
   homeTab.value = ordersTab;
