@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:geo_ad/shared/branch_runner.dart';
 import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/messages/chat_screen.dart';
 import 'package:geo_ad/messages/chat_widgets.dart';
@@ -59,9 +60,24 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _checkTimer;
   Timer? _bannerTimer; // hides the banner after 5 seconds
 
+  // A branch's number: no "إعلاناتي" tab (see isBranchRunner).
+  bool _runner = false;
+
+  Future<void> checkRunner() async {
+    try {
+      final runner = await isBranchRunner();
+      if (!mounted || !runner) return;
+      setState(() => _runner = true);
+      if (homeTab.value > messagesTab) homeTab.value = 1;
+    } catch (_) {
+      // No connection: the tab stays; selling still needs a store or a spot.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    checkRunner();
     checkNotifications();
     checkMessages();
     _checkTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -209,12 +225,12 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             IndexedStack(
               index: homeTab.value,
-              children: const [
-                AccountScreen(),
-                MapScreen(),
-                OrdersScreen(),
-                ChatsScreen(),
-                MyAdsScreen(),
+              children: [
+                const AccountScreen(),
+                const MapScreen(),
+                const OrdersScreen(),
+                const ChatsScreen(),
+                if (!_runner) const MyAdsScreen(),
               ],
             ),
             if (_bannerText != null) banner(),
@@ -248,10 +264,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               label: 'الرسائل',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.campaign),
-              label: 'إعلاناتي',
-            ),
+            if (!_runner)
+              const NavigationDestination(
+                icon: Icon(Icons.campaign),
+                label: 'إعلاناتي',
+              ),
           ],
         ),
       ),

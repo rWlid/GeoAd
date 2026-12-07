@@ -8,6 +8,7 @@ import 'package:geo_ad/account/edit_account_screen.dart';
 import 'package:geo_ad/account/my_spot_card.dart';
 import 'package:geo_ad/seller/saved_places_screen.dart';
 import 'package:geo_ad/account/start_selling_card.dart';
+import 'package:geo_ad/shared/branch_runner.dart';
 import 'package:geo_ad/home_screen.dart';
 import 'package:geo_ad/seller/my_products_screen.dart';
 import 'package:geo_ad/seller/sales_stats_screen.dart';
@@ -42,6 +43,8 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     final spots = await _db.from('locations').select('id').eq('owner', myId);
     profile['has_spot'] = spots.isNotEmpty;
+    // A branch's number only runs that branch: no "ابدأ البيع".
+    profile['is_runner'] = spots.isEmpty && await isBranchRunner();
     return profile;
   }
 
@@ -76,6 +79,7 @@ class _AccountScreenState extends State<AccountScreen> {
           final businessName = snapshot.data!['business_name'] as String?;
           final logo = snapshot.data!['business_logo'] as String?;
           final hasSpot = snapshot.data!['has_spot'] as bool;
+          final isRunner = snapshot.data!['is_runner'] == true;
           final theme = Theme.of(context);
 
           return ListView(
@@ -138,7 +142,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!isBusiness && !hasSpot) ...[
+                    if (!isBusiness && !hasSpot && !isRunner) ...[
                       const SizedBox(height: 8),
                       StartSellingCard(
                         onStarted: () =>
