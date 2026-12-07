@@ -7,6 +7,7 @@ import 'package:geo_ad/orders/dispute_sheet.dart';
 import 'package:geo_ad/ratings/order_rating_box.dart';
 import 'package:geo_ad/orders/order_status.dart';
 import 'package:geo_ad/orders/pay_sheet.dart';
+import 'package:geo_ad/stores/store_screen.dart';
 
 // One of my orders in "طلباتي": store, number, items, total, status, the
 // 4-step progress line, the time left, and the next step: "ادفع" when
@@ -138,6 +139,13 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
                   onPressed: _busy ? null : openDisputeSheet,
                 ),
               ),
+            // "راسل المتجر": my chat with whoever runs this branch.
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: MessageStoreButton(
+                branch: {...branch, 'id': order['location_id']},
+              ),
+            ),
             if (status == 'pending' || status == 'accepted' || status == 'paid')
               Align(
                 alignment: AlignmentDirectional.centerEnd,
