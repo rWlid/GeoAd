@@ -109,12 +109,6 @@ Each file in `supabase/tests/` acts as different users, tries both allowed and f
 everything back. Paste it into the SQL Editor and run it. If every check passes, it finishes with no error.
 Otherwise it stops with `CHECK FAILED: …`. For the app, run `flutter analyze`.
 
-## Contributing
-
-- Change the database with a **new** migration file. Never edit one that has already run.
-- Put rules that protect money, stock or privacy in SQL, not only in the app.
-- Work on one branch per feature, merged through a pull request.
-
 ---
 
 ## Status
@@ -123,5 +117,4 @@ GeoAd is a learning project. It works end to end, with these limits:
 
 - **Sign-in and payment are simulated.** The code is always `1234` and no real money moves. Real SMS
   verification has to come before real users.
-- **Android only for now.** The Google Maps key isn't set up for iOS yet.
 - **Some tables were created outside these migrations**, so a fresh database can't be built from them alone yet.
