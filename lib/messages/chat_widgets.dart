@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/orders/order_status.dart';
+import 'package:geo_ad/shared/ad_row.dart';
 
 // Small pieces shared by the chat list and the chat screen.
 
@@ -110,12 +111,13 @@ class ChatBubble extends StatelessWidget {
           // the seller sent it, so for the seller it is "mine"
           isMine
               ? 'قبلت طلب المراسلة'
-              : 'قبل المتجر طلبك، يمكنكما المراسلة الآن',
+              : 'قبل البائع طلبك، يمكنكما المراسلة الآن',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
         ),
       );
     }
+    final isImage = message['kind'] == 'image';
     final time = TimeOfDay.fromDateTime(
       DateTime.parse(message['created_at']).toLocal(),
     ).format(context);
@@ -128,7 +130,7 @@ class ChatBubble extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(isImage ? 4 : 12),
         decoration: BoxDecoration(
           color: isMine ? colors.primary : colors.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(16),
@@ -136,10 +138,13 @@ class ChatBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              message['body'],
-              style: TextStyle(color: isMine ? colors.onPrimary : null),
-            ),
+            if (isImage)
+              _ChatPhoto(path: message['body'])
+            else
+              Text(
+                message['body'],
+                style: TextStyle(color: isMine ? colors.onPrimary : null),
+              ),
             const SizedBox(height: 4),
             Text(
               arabicDigits(time),
@@ -149,6 +154,48 @@ class ChatBubble extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// A picture in a chat bubble. Tap to see it full screen, with zoom.
+class _ChatPhoto extends StatelessWidget {
+  const _ChatPhoto({required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl(path);
+    return GestureDetector(
+      onTap: () => showDialog(
+        context: context,
+        builder: (context) => GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: InteractiveViewer(child: Image.network(url)),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          url,
+          width: 220,
+          height: 220,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : const SizedBox(
+                  width: 220,
+                  height: 220,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+          errorBuilder: (context, error, stack) => const SizedBox(
+            width: 220,
+            height: 120,
+            child: Center(child: Icon(Icons.broken_image_outlined)),
+          ),
         ),
       ),
     );

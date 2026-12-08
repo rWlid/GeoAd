@@ -96,7 +96,9 @@ class _OrderScreenState extends State<OrderScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'اطلب من ${widget.branch['name'] ?? 'هذا الفرع'}، والاستلام من الفرع',
+            isIndividualSpot(widget.branch)
+                ? 'اطلب من ${widget.branch['name'] ?? 'البائع'}، والاستلام منه'
+                : 'اطلب من ${widget.branch['name'] ?? 'هذا الفرع'}، والاستلام من الفرع',
           ),
           const SizedBox(height: 8),
           for (final product in products) productRow(product),
@@ -199,7 +201,7 @@ class _OrderScreenState extends State<OrderScreen> {
                   : const Text('اطلب'),
             ),
             const SizedBox(height: 8),
-            Text(reason ?? 'لدى المتجر ٥ دقائق لقبول طلبك'),
+            Text(reason ?? 'لدى البائع ٥ دقائق لقبول طلبك'),
           ],
         ),
       ),

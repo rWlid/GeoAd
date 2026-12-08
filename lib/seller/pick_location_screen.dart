@@ -7,9 +7,10 @@ import 'package:geo_ad/map/my_position.dart';
 // Full-screen map with a pin in the middle: the owner moves the map under
 // the pin (or taps a spot) and confirms. Returns the chosen LatLng.
 class PickLocationScreen extends StatefulWidget {
-  const PickLocationScreen({super.key, this.start});
+  const PickLocationScreen({super.key, this.start, this.title = 'مكان الفرع'});
 
   final LatLng? start; // the branch's current place when editing
+  final String title; // the app bar title
 
   @override
   State<PickLocationScreen> createState() => _PickLocationScreenState();
@@ -47,7 +48,7 @@ class _PickLocationScreenState extends State<PickLocationScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('مكان الفرع'), centerTitle: true),
+      appBar: AppBar(title: Text(widget.title), centerTitle: true),
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: _center == null

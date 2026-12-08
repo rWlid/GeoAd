@@ -102,7 +102,7 @@ class _PaySheetState extends State<PaySheet> {
             ),
             const SizedBox(height: 16),
             const Text(
-              'يبقى المبلغ محجوزًا ولا يصل للمتجر إلا بعد استلامك الطلب',
+              'يبقى المبلغ محجوزًا ولا يصل للبائع إلا بعد استلامك الطلب',
             ),
             const SizedBox(height: 8),
             Text(

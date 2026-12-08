@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/messages/chat_widgets.dart';
@@ -61,6 +62,9 @@ class _ChatScreenState extends State<ChatScreen> {
   // closes the screen and says so.
   Future<void> loadChat() async {
     openChatId.value = _chatId; // no banner for the chat I am looking at
+    // Opened from a store or an order with no chat yet: the seller may have
+    // started one meanwhile, so look for it and show it.
+    if (_chatId == null) await findChat();
     if (_chatId == null) return;
     try {
       final chat = await _db
@@ -95,10 +99,31 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  // My chat with whoever runs this branch, if there is one already.
+  Future<void> findChat() async {
+    if (widget.branchId == null) return;
+    try {
+      final seller = await _db.rpc(
+        'branch_runner',
+        params: {'p_branch': widget.branchId},
+      );
+      final chat = await _db
+          .from('chats')
+          .select('id')
+          .eq('seller', seller)
+          .eq('customer', _myId)
+          .maybeSingle();
+      if (chat != null) _chatId = chat['id'] as int;
+    } catch (_) {
+      // No connection: the next reload tries again.
+    }
+  }
+
   // Sends what I typed. The first message starts the chat (a request).
   Future<void> send() async {
     setState(() => _busy = true);
     try {
+      if (_chatId == null) await findChat();
       if (_chatId == null) {
         _chatId = await _db.rpc(
           'start_chat',
@@ -119,6 +144,51 @@ class _ChatScreenState extends State<ChatScreen> {
       showMessage(context, errorText(e));
     }
     setState(() => _busy = false);
+  }
+
+  // Sends a picture: asks gallery or camera, makes it small, uploads it to
+  // my chat folder, then sends it as a message. Only in a started chat.
+  Future<void> sendPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('اختيار من الاستوديو'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('التقاط صورة'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1200,
+      imageQuality: 75,
+    );
+    if (file == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final path = '$_myId/chat/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await _db.storage
+          .from('images')
+          .uploadBinary(path, await file.readAsBytes());
+      await _db.rpc('send_image', params: {'p_chat': _chatId, 'p_path': path});
+      await loadChat();
+      if (mounted) _scroll.jumpTo(0);
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   // Seller: accepts the request (buttons off meanwhile), then reloads.
@@ -249,17 +319,25 @@ class _ChatScreenState extends State<ChatScreen> {
       );
     }
     if (chat['status'] == 'request') {
-      return const InfoLine(text: 'بانتظار قبول المتجر');
+      return const InfoLine(text: 'بانتظار قبول البائع');
     }
     return messageInput();
   }
 
-  // The text field and the send button (a spinner while sending).
+  // The photo button (once the chat started), the text field and the send
+  // button (a spinner while sending).
   Widget messageInput() {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 8),
       child: Row(
         children: [
+          if (_chatId != null)
+            IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              tooltip: 'إرسال صورة',
+              onPressed: _busy ? null : sendPhoto,
+            ),
           Expanded(
             child: TextField(
               controller: _text,

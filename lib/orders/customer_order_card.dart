@@ -7,6 +7,7 @@ import 'package:geo_ad/orders/dispute_sheet.dart';
 import 'package:geo_ad/ratings/order_rating_box.dart';
 import 'package:geo_ad/orders/order_status.dart';
 import 'package:geo_ad/orders/pay_sheet.dart';
+import 'package:geo_ad/stores/store_screen.dart';
 
 // One of my orders in "طلباتي": store, number, items, total, status, the
 // 4-step progress line, the time left, and the next step: "ادفع" when
@@ -97,7 +98,9 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${branch['stores']?['business_name'] ?? ''}، ${branch['name'] ?? ''}',
+              isIndividualSpot(branch)
+                  ? (branch['stores']?['business_name'] ?? '')
+                  : '${branch['stores']?['business_name'] ?? ''}، ${branch['name'] ?? ''}',
               style: theme.textTheme.titleMedium,
             ),
             Text(orderNumber(order)),
@@ -116,12 +119,12 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
               const SizedBox(height: 8),
               ProgressLine(step: stepOf(status)),
             ],
-            CountdownLine(order: order, acceptWords: 'لقبول المتجر'),
+            CountdownLine(order: order, acceptWords: 'لقبول البائع'),
             if (reason != null) Text(reason),
             if (status == 'accepted') payButton(),
             if (status == 'paid') ...codeBox(theme),
             if (status == 'done') ...[
-              const Text('تم الاستلام، حُوّل المبلغ للمتجر'),
+              const Text('تم الاستلام، حُوّل المبلغ للبائع'),
               OrderRatingBox(order: order, onRated: widget.onChanged),
             ],
             if (status == 'cancelled' && order['escrow'] == 'refunded')
@@ -136,6 +139,14 @@ class _CustomerOrderCardState extends State<CustomerOrderCard> {
                   onPressed: _busy ? null : openDisputeSheet,
                 ),
               ),
+            // "راسل المتجر": my chat with whoever runs this branch.
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: MessageStoreButton(
+                branch: {...branch, 'id': order['location_id']},
+                fromOrder: true,
+              ),
+            ),
             if (status == 'pending' || status == 'accepted' || status == 'paid')
               Align(
                 alignment: AlignmentDirectional.centerEnd,

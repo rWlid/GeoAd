@@ -2,7 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:geo_ad/shared/branch_status.dart';
 
 // نفس الشاشة للإضافة والتعديل: إذا أرسلنا product تفتح للتعديل
 class AddProductScreen extends StatefulWidget {
@@ -28,6 +31,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   String? _oldImagePath; // صورة المنتج الحالية (في التعديل فقط)
   List<Map<String, dynamic>> _categories = []; // كل الأقسام: الرئيسية والفرعية
   List<Map<String, dynamic>> _branches = []; // فروع البائع
+  bool _isIndividual = false; // an individual seller: one spot, no branch names
   // الخدمة: متوفرة في كل الفروع أو في فروع مختارة
   bool _allBranches = true;
   final Set<int> _branchIds = {};
@@ -73,15 +77,26 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   // فروع البائع لاختيار أين يتوفر المنتج
+  // An individual gets his two spots here (live and place). He has one
+  // count for both, saved on the first spot (the database copies it).
   Future<void> _loadBranches() async {
+    final myId = _db.auth.currentUser!.id;
+    final profile = await _db
+        .from('profiles')
+        .select('is_business')
+        .eq('id', myId)
+        .single();
+    if (profile['is_business'] != true) await getMySpot();
     final rows = await _db
         .from('locations')
-        .select('id, name')
-        .eq('owner', _db.auth.currentUser!.id)
+        .select('id, name, driver_phone')
+        .eq('owner', myId)
+        .isFilter('deleted_at', null)
         .order('created_at');
     if (!mounted) return;
     setState(() {
       _branches = rows;
+      _isIndividual = profile['is_business'] != true;
       for (final b in rows) {
         _branchQty[b['id']] = TextEditingController(
           text: '${_oldQty[b['id']] ?? 0}',
@@ -144,7 +159,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
       // 2) حفظ المنتج: إضافة جديد أو تعديل الموجود
       final data = {
         'name': _name.text.trim(),
-        'price': num.parse(_price.text.trim()),
+        'price': num.parse(typedNumber(_price.text)),
         'category_id': _categoryId,
         'is_service': _isService,
         'quantity': null, // العدد صار لكل فرع في product_locations
@@ -170,12 +185,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
       await _db.from('product_locations').delete().eq('product_id', productId);
       final rows = [
         // المنتج: صف لكل فرع مع عدد القطع فيه
+        // An individual: one count, on his first spot only; the database
+        // copies it to his other spot.
         if (!_isService)
-          for (final b in _branches)
+          for (final b in _isIndividual ? _branches.take(1) : _branches)
             {
               'product_id': productId,
               'location_id': b['id'],
-              'quantity': int.parse(_branchQty[b['id']]!.text.trim()),
+              'quantity': int.parse(typedNumber(_branchQty[b['id']]!.text)),
             },
         // الخدمة: الفروع المختارة فقط (لا صفوف = كل الفروع)
         if (_isService && !_allBranches)
@@ -294,7 +311,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              validator: (v) => (num.tryParse(v!.trim()) ?? -1) < 0
+              validator: (v) => (num.tryParse(typedNumber(v!)) ?? -1) < 0
                   ? 'اكتب سعراً صحيحاً'
                   : null,
             ),
@@ -345,7 +362,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             if (!_isService) ...[
               const SizedBox(height: 20),
               Text(
-                'عدد القطع في كل فرع',
+                _isIndividual ? 'عدد القطع' : 'عدد القطع في كل فرع',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               if (_branches.isEmpty)
@@ -353,12 +370,17 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   padding: EdgeInsets.only(top: 8),
                   child: Text('أضف فرعاً من حسابي لتحديد عدد القطع'),
                 ),
-              for (final b in _branches)
+              for (final b in _isIndividual ? _branches.take(1) : _branches)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Row(
                     children: [
-                      Expanded(child: Text(b['name'] ?? '')),
+                      // Individuals: one count for both spots.
+                      Expanded(
+                        child: Text(
+                          _isIndividual ? 'معك في الموقعين' : b['name'] ?? '',
+                        ),
+                      ),
                       SizedBox(
                         width: 110,
                         child: TextFormField(
@@ -366,7 +388,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
                           decoration: _box('العدد'),
                           keyboardType: TextInputType.number,
                           textAlign: TextAlign.center,
-                          validator: (v) => (int.tryParse(v!.trim()) ?? -1) < 0
+                          validator: (v) =>
+                              (int.tryParse(typedNumber(v!)) ?? -1) < 0
                               ? 'عدد غير صحيح'
                               : null,
                         ),
@@ -376,7 +399,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 ),
             ],
             // الخدمة: أين تتوفر (يظهر فقط إذا كان للبائع فروع)
-            if (_isService && _branches.isNotEmpty) ...[
+            // An individual's service is at both his spots.
+            if (_isService && _branches.isNotEmpty && !_isIndividual) ...[
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

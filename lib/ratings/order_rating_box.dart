@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geo_ad/ratings/rate_sheet.dart';
 import 'package:geo_ad/ratings/rating_stars.dart';
 
-// Under a picked-up order: "قيّم المتجر", or the thank-you line once it
+// Under a picked-up order: "قيّم البائع", or the thank-you line once it
 // is rated. [order] needs reviews(order_id): the database gives each
 // customer only their own reviews, so a row here means "I rated it".
 class OrderRatingBox extends StatelessWidget {
@@ -20,7 +20,7 @@ class OrderRatingBox extends StatelessWidget {
       child: FilledButton.tonalIcon(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         icon: const Icon(Icons.star_rounded, color: starColor),
-        label: const Text('قيّم المتجر'),
+        label: const Text('قيّم البائع'),
         onPressed: () => openRateSheet(context),
       ),
     );

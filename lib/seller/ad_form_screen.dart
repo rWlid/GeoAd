@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geo_ad/seller/add_product_screen.dart';
 import 'package:geo_ad/seller/branch_form_screen.dart';
 import 'package:geo_ad/seller/branches_screen.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 
 // One screen to create or edit an ad, in 3 steps: details → products →
 // branches, then a summary. No ad = create a new one, with an ad = edit it.
@@ -31,6 +32,10 @@ class _AdFormScreenState extends State<AdFormScreen> {
   final selectedBranchIds = <int>{};
   bool _changed = false; // anything changed? then back asks first
   bool _saving = false;
+  // An individual seller: step 3 picks his live spot, place spot, or both.
+  bool _isIndividual = false;
+  // An individual's spots that already hold another ad (one ad per spot).
+  Set<int> _takenSpotIds = {};
 
   @override
   void initState() {
@@ -62,6 +67,13 @@ class _AdFormScreenState extends State<AdFormScreen> {
   Future<void> loadChoices() async {
     try {
       final userId = _db.auth.currentUser!.id;
+      final profile = await _db
+          .from('profiles')
+          .select('is_business')
+          .eq('id', userId)
+          .single();
+      final isIndividual = profile['is_business'] != true;
+      if (isIndividual) await getMySpot(); // both spots exist
       final products = await _db
           .from('products')
           .select('id, name, price, is_available')
@@ -69,9 +81,18 @@ class _AdFormScreenState extends State<AdFormScreen> {
           .order('created_at');
       final branches = await _db
           .from('locations')
-          .select('id, name, type')
+          .select('id, name, type, is_sharing, driver_phone')
           .eq('owner', userId)
+          .isFilter('deleted_at', null)
           .order('created_at');
+      // my spots used by my other ads
+      final taken = !isIndividual
+          ? []
+          : await _db
+                .from('ad_locations')
+                .select('location_id')
+                .inFilter('location_id', [for (final b in branches) b['id']])
+                .neq('ad_id', widget.ad?['id'] ?? 0);
       if (!mounted) return;
 
       final oldProductIds = {for (final p in _products ?? []) p['id']};
@@ -85,12 +106,27 @@ class _AdFormScreenState extends State<AdFormScreen> {
         }
         for (final b in branches) {
           final isNew = _branches != null && !oldBranchIds.contains(b['id']);
-          if (isNew || branches.length == 1) selectedBranchIds.add(b['id']);
+          if (!isIndividual && (isNew || branches.length == 1)) {
+            selectedBranchIds.add(b['id']);
+          }
         }
         _products = products;
         _branches = branches;
+        _isIndividual = isIndividual;
+        _takenSpotIds = {for (final row in taken) row['location_id'] as int};
         _loadError = null;
       });
+      // A new ad for an individual whose spots all hold an ad: no room.
+      final full = isIndividual &&
+          widget.ad == null &&
+          branches.isNotEmpty &&
+          branches.every((b) => _takenSpotIds.contains(b['id']));
+      if (full) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('وصلت الحد الأقصى من الإعلانات'),
+        ));
+        Navigator.of(context).pop();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(
@@ -133,6 +169,13 @@ class _AdFormScreenState extends State<AdFormScreen> {
     loadChoices();
   }
 
+  // True when one of the individual's picked spots is on the map.
+  bool _spotIsOn() {
+    return (_branches ?? []).any(
+      (b) => selectedBranchIds.contains(b['id']) && b['is_sharing'] == true,
+    );
+  }
+
   // Why the main button is disabled on this step, or null when it's fine.
   String? stepProblem() {
     if (_step == 0 && _title.text.trim().length < 2) {
@@ -142,7 +185,9 @@ class _AdFormScreenState extends State<AdFormScreen> {
       return 'اختر منتجاً واحداً على الأقل';
     }
     if (_step == 2 && selectedBranchIds.isEmpty) {
-      return 'اختر فرعاً واحداً على الأقل';
+      return _isIndividual
+          ? 'اختر مكاناً واحداً على الأقل'
+          : 'اختر فرعاً واحداً على الأقل';
     }
     return null;
   }
@@ -192,7 +237,7 @@ class _AdFormScreenState extends State<AdFormScreen> {
       ]);
       if (!mounted) return;
       Navigator.pop(context, true);
-    } catch (_) {
+    } catch (error) {
       if (newAdId != null) {
         try {
           await _db.from('ads').delete().eq('id', newAdId);
@@ -202,11 +247,18 @@ class _AdFormScreenState extends State<AdFormScreen> {
       }
       if (!mounted) return;
       setState(() => _saving = false);
+      // spot_has_ad: another ad took the spot meanwhile (one ad per spot).
+      final taken = error.toString().contains('spot_has_ad');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذّر حفظ الإعلان، تحقق من الاتصال وحاول مرة ثانية'),
+        SnackBar(
+          content: Text(
+            taken
+                ? 'هذا المكان عليه إعلان آخر، لكل مكان إعلان واحد'
+                : 'تعذّر حفظ الإعلان، تحقق من الاتصال وحاول مرة ثانية',
+          ),
         ),
       );
+      if (taken) loadChoices();
     }
   }
 
@@ -247,7 +299,11 @@ class _AdFormScreenState extends State<AdFormScreen> {
         ),
         body: Column(
           children: [
-            _StepHeader(step: _step, onTap: _isEdit ? goTo : null),
+            _StepHeader(
+              step: _step,
+              lastLabel: _isIndividual ? 'المكان' : 'الفروع',
+              onTap: _isEdit ? goTo : null,
+            ),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),
@@ -283,7 +339,9 @@ class _AdFormScreenState extends State<AdFormScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_step == 1) return buildProductsStep();
-    if (_step == 2) return buildBranchesStep();
+    if (_step == 2) {
+      return _isIndividual ? buildSpotsStep() : buildBranchesStep();
+    }
     return buildSummary();
   }
 
@@ -376,13 +434,49 @@ class _AdFormScreenState extends State<AdFormScreen> {
         for (final b in _branches!)
           CheckboxListTile(
             secondary: Icon(
-              b['type'] == 'fixed' ? Icons.storefront : Icons.local_shipping,
+              b['type'] == 'fixed' ? Icons.storefront : Icons.share_location,
             ),
             title: Text(b['name'] ?? ''),
             subtitle: b['type'] == 'fixed'
                 ? null
                 : const Text('يظهر الإعلان فقط أثناء مشاركة الموقع'),
             value: selectedBranchIds.contains(b['id']),
+            onChanged: (_) => toggle(selectedBranchIds, b['id']),
+          ),
+      ],
+    );
+  }
+
+  // Step 3 for an individual: his live spot, place spot, or both.
+  // A spot that holds another ad can't be ticked (one ad per spot).
+  Widget buildSpotsStep() {
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(
+            'أين يظهر الإعلان؟ لكل مكان إعلان واحد',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+        for (final b in _branches!)
+          CheckboxListTile(
+            secondary: Icon(
+              isLiveSpot(b) ? Icons.directions_walk : Icons.place,
+            ),
+            title: Text(spotLabel(b)),
+            subtitle: Text(
+              _takenSpotIds.contains(b['id'])
+                  ? 'عليه إعلان آخر، احذفه أو عدّله أولاً'
+                  : isLiveSpot(b)
+                  ? 'يظهر معك وأنت تتحرك، عند تشغيل موقعك المباشر'
+                  : 'يظهر في مكانك المحفوظ، عند تشغيل مكانك الثابت',
+            ),
+            value: selectedBranchIds.contains(b['id']),
+            enabled:
+                !_takenSpotIds.contains(b['id']) ||
+                selectedBranchIds.contains(b['id']),
             onChanged: (_) => toggle(selectedBranchIds, b['id']),
           ),
       ],
@@ -398,7 +492,8 @@ class _AdFormScreenState extends State<AdFormScreen> {
     ];
     final branchNames = [
       for (final b in _branches!)
-        if (selectedBranchIds.contains(b['id'])) b['name'],
+        if (selectedBranchIds.contains(b['id']))
+          _isIndividual ? spotLabel(b) : b['name'],
     ];
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -422,8 +517,8 @@ class _AdFormScreenState extends State<AdFormScreen> {
               ),
               const Divider(height: 1),
               _SummaryRow(
-                icon: Icons.storefront,
-                title: 'الفروع',
+                icon: _isIndividual ? Icons.place : Icons.storefront,
+                title: _isIndividual ? 'المكان' : 'الفروع',
                 text: branchNames.join('، '),
                 onTap: () => goTo(2),
               ),
@@ -460,6 +555,15 @@ class _AdFormScreenState extends State<AdFormScreen> {
           children: [
             if (problem != null) ...[
               Text(problem, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+            ],
+            // Not an error: the ad saves, it just shows once he is on the map.
+            if (_step == 3 && _isIndividual && !_spotIsOn()) ...[
+              Text(
+                'سيظهر الإعلان عندما تشغّل المكان من حسابي',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               const SizedBox(height: 8),
             ],
             Row(
@@ -508,15 +612,16 @@ String priceText(num price) {
 // The 3 numbered steps at the top: done steps show a tick, the current one
 // is filled, later ones are grey. When editing, tapping a step opens it.
 class _StepHeader extends StatelessWidget {
-  const _StepHeader({required this.step, this.onTap});
+  const _StepHeader({required this.step, required this.lastLabel, this.onTap});
 
   final int step;
+  final String lastLabel; // "الفروع" for stores, "المكان" for individuals
   final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    const labels = ['التفاصيل', 'المنتجات', 'الفروع'];
+    final labels = ['التفاصيل', 'المنتجات', lastLabel];
     const numbers = ['١', '٢', '٣'];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

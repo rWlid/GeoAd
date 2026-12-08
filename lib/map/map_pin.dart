@@ -11,22 +11,32 @@ import 'package:geo_ad/map/map_filters.dart';
 // next to its teal on a map, so we choose one here, once.
 const mobilePinColor = Color(0xFFE65100);
 
+// An individual seller's pin color (both his spots), so he stands apart
+// from stores.
+const personPinColor = Color(0xFF6A1B9A);
+
+// The four kinds of pin: a store's fixed branch, a store's mobile branch,
+// an individual's live spot, an individual's place spot.
+String pinKind(Map branch) {
+  if (isIndividualSpot(branch)) {
+    return branch['place_id'] != null ? 'person-place' : 'person-live';
+  }
+  return branch['type'] == 'fixed' ? 'fixed' : 'mobile';
+}
+
 // The pins drawn so far, by key like 'fixed-3' or 'mobile-10' (10 = "٩+").
 final _pins = <String, BitmapDescriptor>{};
 
 // The keys being drawn right now, so the same pin is never drawn twice.
 final _drawing = <String>{};
 
-// The cache key: the type and the count (everything above 9 looks the same).
-String _key(bool isFixed, int count) {
-  return '${isFixed ? 'fixed' : 'mobile'}-${min(count, 10)}';
-}
+// The cache key: the kind and the count (everything above 9 looks the same).
+String _key(String kind, int count) => '$kind-${min(count, 10)}';
 
 // The drawn pin for this branch (its type and its number of matching
 // offers), or null when it is not drawn yet.
 BitmapDescriptor? readyPin(Map branch, MapFilters filters) {
-  final isFixed = branch['type'] == 'fixed';
-  return _pins[_key(isFixed, filters.adsAt(branch).length)];
+  return _pins[_key(pinKind(branch), filters.adsAt(branch).length)];
 }
 
 // Draws the pins these branches need that are not drawn yet.
@@ -38,12 +48,12 @@ Future<bool> preparePins(
 ) async {
   var drewAny = false;
   for (final branch in branches) {
-    final isFixed = branch['type'] == 'fixed';
+    final kind = pinKind(branch);
     final count = filters.adsAt(branch).length;
-    final key = _key(isFixed, count);
+    final key = _key(kind, count);
     if (_pins.containsKey(key) || _drawing.contains(key)) continue;
     _drawing.add(key);
-    _pins[key] = await pinIcon(isFixed: isFixed, count: count, colors: colors);
+    _pins[key] = await pinIcon(kind: kind, count: count, colors: colors);
     _drawing.remove(key);
     drewAny = true;
   }
@@ -51,10 +61,10 @@ Future<bool> preparePins(
 }
 
 // Draws one pin with code: a round pin with a white border and a soft
-// shadow, the branch type's icon in the middle, and a badge with the
+// shadow, the pin kind's icon in the middle, and a badge with the
 // number of offers on the top-left corner (the "end" corner in Arabic).
 Future<BitmapDescriptor> pinIcon({
-  required bool isFixed,
+  required String kind,
   required int count,
   required ColorScheme colors,
 }) async {
@@ -75,11 +85,20 @@ Future<BitmapDescriptor> pinIcon({
 
   // 3. The white border, then the colored circle on top of it.
   canvas.drawCircle(center, 20, Paint()..color = Colors.white);
-  final color = isFixed ? colors.primary : mobilePinColor;
+  final color = switch (kind) {
+    'fixed' => colors.primary,
+    'mobile' => mobilePinColor,
+    _ => personPinColor,
+  };
   canvas.drawCircle(center, 18, Paint()..color = color);
 
   // 4. The icon. An icon is a letter of the icon font, so we write it.
-  final icon = isFixed ? Icons.storefront : Icons.local_shipping;
+  final icon = switch (kind) {
+    'fixed' => Icons.storefront,
+    'mobile' => Icons.share_location,
+    'person-live' => Icons.directions_walk,
+    _ => Icons.person_pin_circle,
+  };
   final iconStyle = TextStyle(
     fontFamily: icon.fontFamily,
     package: icon.fontPackage,

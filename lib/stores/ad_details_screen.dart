@@ -4,6 +4,7 @@ import 'package:geo_ad/shared/ad_row.dart';
 import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/orders/order_screen.dart';
 import 'package:geo_ad/ratings/product_rating_line.dart';
+import 'package:geo_ad/seller/my_spot.dart';
 
 // One offer in full: the store and branch, the description, then every
 // product with its photo, price and whether this branch has it now.
@@ -37,23 +38,30 @@ class AdDetailsScreen extends StatelessWidget {
             ProductCard(product: product, branchId: branch['id']),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            // The same order screen, with this offer's products on top.
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => OrderScreen(branch: branch, firstAd: ad),
+      // a store only sells, so it gets no order button
+      bottomNavigationBar: FutureBuilder<bool>(
+        future: isStore(),
+        builder: (context, snapshot) {
+          if (snapshot.data != false) return const SizedBox.shrink();
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                // The same order screen, with this offer's products on top.
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => OrderScreen(branch: branch, firstAd: ad),
+                  ),
+                ),
+                child: const Text('اطلب'),
               ),
             ),
-            child: const Text('اطلب'),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

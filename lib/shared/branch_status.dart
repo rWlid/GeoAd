@@ -57,11 +57,18 @@ int _minutes(String text) {
 
 // True when a mobile branch is sharing and sent its position in the last
 // 10 minutes. Older than that (e.g. the app was closed) = hidden.
+// An individual parked at a saved place (place_id set) shows with no time
+// limit: he is not moving, and his app may be closed.
 bool isVisibleNow(Map branch) {
+  if (branch['is_sharing'] == true && branch['place_id'] != null) return true;
   if (branch['is_sharing'] != true || branch['shared_at'] == null) return false;
   final sharedAt = DateTime.parse(branch['shared_at']);
   return DateTime.now().difference(sharedAt) < const Duration(minutes: 10);
 }
+
+// True when this pin is an individual's selling spot (بائع فرد), not a
+// store's branch. Unknown (older data) counts as a store.
+bool isIndividualSpot(Map branch) => branch['stores']?['is_business'] == false;
 
 // A small colored dot with a status text, e.g. "● مفتوح الآن".
 class StatusLabel extends StatelessWidget {
@@ -110,6 +117,11 @@ String latinDigits(String text) {
   }
   return result;
 }
+
+// A number the user typed, ready for tryParse: Arabic digits become 0-9 and
+// the Arabic decimal mark "٫" becomes "." ("٥٠٫٥" → "50.5").
+String typedNumber(String text) =>
+    latinDigits(text.trim()).replaceAll('٫', '.');
 
 // A branch's place on the map.
 LatLng positionOf(Map branch) => LatLng(

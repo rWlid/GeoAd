@@ -76,7 +76,7 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
   String? phoneError(String? value) {
     return RegExp(r'^05[0-9]{8}$').hasMatch(latinDigits(value!.trim()))
         ? null
-        : 'الرقم ١٠ أرقام ويبدأ بـ 05';
+        : 'ادخل رقم جوال صحيح';
   }
 
   // Opens the map picker and keeps the place the owner confirms.
@@ -142,6 +142,16 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
     final phone = latinDigits((_isFixed ? _phone : _driverPhone).text.trim());
     final oldPhone = widget.branch?[_isFixed ? 'phone' : 'driver_phone'];
     if (phone != oldPhone) {
+      // Someone's own account can't run a branch until it is deleted.
+      final bool taken = await Supabase.instance.client
+          .rpc('phone_has_account', params: {'p_phone': phone});
+      if (!mounted) return;
+      if (taken) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('هذا الرقم عنده حساب، يجب حذف الحساب قبل'),
+        ));
+        return;
+      }
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (_) => _PhoneCodeDialog(phone: phone),

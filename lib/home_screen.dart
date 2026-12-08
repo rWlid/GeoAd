@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:geo_ad/shared/branch_runner.dart';
 import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/messages/chat_screen.dart';
 import 'package:geo_ad/messages/chat_widgets.dart';
@@ -33,6 +34,16 @@ final unreadChats = ValueNotifier<int>(0);
 // The chat on screen now (set by the chat screen): no banner for it.
 final openChatId = ValueNotifier<int?>(null);
 
+// The chat to open in "الرسائل" (from an order's chat button). The
+// chats screen opens it, then sets it back to null.
+final openChatRequest = ValueNotifier<Map?>(null);
+
+// Moves to "الرسائل" and opens this chat there.
+void showChat(Map chat) {
+  homeTab.value = messagesTab;
+  openChatRequest.value = chat;
+}
+
 // Opens "الطلبات" on one order.
 void showOrder(int orderId) {
   homeTab.value = ordersTab;
@@ -59,9 +70,24 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _checkTimer;
   Timer? _bannerTimer; // hides the banner after 5 seconds
 
+  // A branch's number: no "إعلاناتي" tab (see isBranchRunner).
+  bool _runner = false;
+
+  Future<void> checkRunner() async {
+    try {
+      final runner = await isBranchRunner();
+      if (!mounted || !runner) return;
+      setState(() => _runner = true);
+      if (homeTab.value > messagesTab) homeTab.value = 1;
+    } catch (_) {
+      // No connection: the tab stays; selling still needs a store or a spot.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    checkRunner();
     checkNotifications();
     checkMessages();
     _checkTimer = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -168,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (chat['status'] == 'request') return 'مشتري أرسل لك طلب مراسلة';
     final name = chatName(chat);
-    String body = message['body'];
+    String body = message['kind'] == 'image' ? 'صورة' : message['body'];
     if (body.length > 40) body = '${body.substring(0, 40)}…';
     return '$name: $body';
   }
@@ -209,12 +235,12 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             IndexedStack(
               index: homeTab.value,
-              children: const [
-                AccountScreen(),
-                MapScreen(),
-                OrdersScreen(),
-                ChatsScreen(),
-                MyAdsScreen(),
+              children: [
+                const AccountScreen(),
+                const MapScreen(),
+                const OrdersScreen(),
+                const ChatsScreen(),
+                if (!_runner) const MyAdsScreen(),
               ],
             ),
             if (_bannerText != null) banner(),
@@ -248,10 +274,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               label: 'الرسائل',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.campaign),
-              label: 'إعلاناتي',
-            ),
+            if (!_runner)
+              const NavigationDestination(
+                icon: Icon(Icons.campaign),
+                label: 'إعلاناتي',
+              ),
           ],
         ),
       ),
