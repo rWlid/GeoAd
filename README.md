@@ -1,4 +1,4 @@
-# GeoAd · جيو آد
+# GeoAd
 
 **See what's on offer around you, order it, and pick it up in minutes.**
 
