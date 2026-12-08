@@ -183,8 +183,9 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ),
               ),
-              // Shows only for people who drive a mobile branch.
-              DriverCard(phone: phone),
+              // Shows only for people who drive a mobile branch. A store drives
+              // its own branch; an individual's own spot is shown below instead.
+              DriverCard(phone: phone, includeOwnBranch: isBusiness),
               // Selling: stores, and individuals who started selling.
               // An individual who has not started yet sees the invite.
               AnimatedSize(

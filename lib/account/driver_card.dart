@@ -11,9 +11,17 @@ import 'package:geo_ad/map/my_position.dart';
 // every 30 seconds as long as the app is open. Shows nothing for people
 // who drive no branch.
 class DriverCard extends StatefulWidget {
-  const DriverCard({super.key, required this.phone});
+  const DriverCard({
+    super.key,
+    required this.phone,
+    this.includeOwnBranch = false,
+  });
 
   final String phone; // my phone number, matched with driver_phone
+
+  // A store can drive its own mobile branch, so its own branch belongs here.
+  // An individual's own spot is MySpotCard's job, so it must not be repeated.
+  final bool includeOwnBranch;
 
   @override
   State<DriverCard> createState() => _DriverCardState();
@@ -44,17 +52,21 @@ class _DriverCardState extends State<DriverCard> {
   // Loads the mobile branches I drive.
   Future<void> loadBranches() async {
     try {
+      final myId = _db.auth.currentUser!.id;
       final rows = await _db
           .from('locations')
-          .select('id, name, is_sharing, shared_at')
+          .select('id, name, is_sharing, shared_at, owner')
           .eq('type', 'mobile')
           .eq('driver_phone', widget.phone)
-          // An individual's own spot also has his phone; MySpotCard shows it.
-          .neq('owner', _db.auth.currentUser!.id)
           .order('created_at');
+      // An individual's own spot also has his phone; MySpotCard shows that one.
+      final visible = [
+        for (final row in rows)
+          if (widget.includeOwnBranch || row['owner'] != myId) row,
+      ];
       if (!mounted) return;
       setState(() {
-        _branches = rows;
+        _branches = visible;
         _loadFailed = false;
       });
       sendPosition(); // sharing left on last time continues right away
