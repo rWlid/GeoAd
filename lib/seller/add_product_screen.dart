@@ -6,6 +6,7 @@ import 'package:geo_ad/seller/my_spot.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/shared/branch_status.dart';
+import 'package:geo_ad/shared/category_request_sheet.dart';
 
 // نفس الشاشة للإضافة والتعديل: إذا أرسلنا product تفتح للتعديل
 class AddProductScreen extends StatefulWidget {
@@ -67,7 +68,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
     final rows = await _db
         .from('categories')
         .select()
-        .order('id', ascending: true);
+        .order('sort_order')
+        .order('id'); // "أخرى" last
     setState(() {
       _categories = rows;
       for (final c in rows) {
@@ -295,7 +297,12 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 ),
               ],
               selected: {_isService},
-              onSelectionChanged: (s) => setState(() => _isService = s.first),
+              // منتج وخدمة لكل واحد أقسامه، فنختار القسم من جديد
+              onSelectionChanged: (s) => setState(() {
+                _isService = s.first;
+                _mainId = null;
+                _categoryId = null;
+              }),
             ),
             const SizedBox(height: 20),
             TextFormField(
@@ -319,13 +326,13 @@ class _AddProductScreenState extends State<AddProductScreen> {
             // ١) القسم الرئيسي
             DropdownButtonFormField<int>(
               // يُبنى من جديد بعد تحميل الأقسام حتى يظهر قسم المنتج
-              key: ValueKey(_categories.length),
+              key: ValueKey('$_isService-${_categories.length}'),
               initialValue: _mainId,
               isExpanded: true,
               decoration: _box('القسم'),
               items: [
                 for (final c in _categories)
-                  if (c['parent_id'] == null)
+                  if (c['parent_id'] == null && c['is_service'] == _isService)
                     DropdownMenuItem(
                       value: c['id'] as int,
                       child: Text(c['name'] as String),
@@ -358,6 +365,17 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 validator: (v) => v == null ? 'اختر القسم الفرعي' : null,
               ),
             ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => showCategoryRequestSheet(
+                  context,
+                  categories: _categories,
+                  isService: _isService,
+                ),
+                child: const Text('ما لقيت القسم؟ اطلب إضافته'),
+              ),
+            ),
             // المنتج: عدد القطع في كل فرع
             if (!_isService) ...[
               const SizedBox(height: 20),

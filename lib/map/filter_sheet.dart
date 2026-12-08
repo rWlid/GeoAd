@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:geo_ad/shared/branch_status.dart';
 import 'package:geo_ad/map/map_filters.dart';
+import 'package:geo_ad/shared/category_request_sheet.dart';
 
 // The filter bottom sheet. Works on a copy of the filters and shows the
 // live result count; "عرض النتائج" returns the copy to the map.
@@ -32,19 +33,34 @@ class _FilterSheetState extends State<FilterSheet> {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         children: [
+          // The type first: products and services have their own categories.
+          Text('النوع', style: titleStyle),
+          _Chips([
+            chip('الكل', _f.isService == null, () => setType(null)),
+            chip('منتج', _f.isService == false, () => setType(false)),
+            chip('خدمة', _f.isService == true, () => setType(true)),
+          ]),
+          const SizedBox(height: 16),
           // Like the add-product screen: the main category first, then a
           // second list with only its sub-categories. Empty = "الكل".
           DropdownButtonFormField<int?>(
+            key: ValueKey('main-${_f.isService}'), // starts again per type
             initialValue: _f.mainId,
             isExpanded: true,
             decoration: _box('القسم'),
             items: [
               const DropdownMenuItem(value: null, child: Text('الكل')),
               for (final c in widget.categories)
-                if (c['parent_id'] == null)
+                if (c['parent_id'] == null &&
+                    (_f.isService == null || c['is_service'] == _f.isService))
                   DropdownMenuItem(
                     value: c['id'] as int,
-                    child: Text(c['name']),
+                    // with both types listed, mark the services ones
+                    child: Text(
+                      _f.isService == null && c['is_service']
+                          ? '${c['name']} (خدمات)'
+                          : c['name'],
+                    ),
                   ),
             ],
             // A new main category clears the sub-category.
@@ -72,14 +88,18 @@ class _FilterSheetState extends State<FilterSheet> {
               onChanged: (id) => setState(() => _f.subId = id),
             ),
           ],
-          const SizedBox(height: 16),
-          Text('النوع', style: titleStyle),
-          _Chips([
-            chip('الكل', _f.isService == null, () => _f.isService = null),
-            chip('منتج', _f.isService == false, () => _f.isService = false),
-            chip('خدمة', _f.isService == true, () => _f.isService = true),
-          ]),
-          const SizedBox(height: 16),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => showCategoryRequestSheet(
+                context,
+                categories: widget.categories,
+                isService: _f.isService ?? false,
+              ),
+              child: const Text('ما لقيت القسم؟ اطلب إضافته'),
+            ),
+          ),
+          const SizedBox(height: 8),
           Text('السعر', style: titleStyle),
           _Chips([
             for (final price in priceChoices)
@@ -131,6 +151,14 @@ class _FilterSheetState extends State<FilterSheet> {
         ],
       ),
     );
+  }
+
+  // A new type clears the category: it may belong to the other type.
+  void setType(bool? isService) {
+    if (_f.isService == isService) return;
+    _f.isService = isService;
+    _f.mainId = null;
+    _f.subId = null;
   }
 
   // One choice chip; tapping it runs [change] and redraws the sheet.

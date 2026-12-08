@@ -71,7 +71,8 @@ class _MapScreenState extends State<MapScreen> {
         _categories = await _db
             .from('categories')
             .select()
-            .order('id', ascending: true); // same as the add-product screen
+            .order('sort_order')
+            .order('id'); // same as the add-product screen
       }
       final rows = await _db
           .from('locations')
