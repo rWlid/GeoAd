@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:geo_ad/admin/admin_ads_screen.dart';
+import 'package:geo_ad/admin/admin_categories_screen.dart';
 import 'package:geo_ad/admin/admin_disputes_screen.dart';
 import 'package:geo_ad/admin/admin_orders_screen.dart';
 import 'package:geo_ad/admin/admin_reports_screen.dart';
@@ -11,7 +12,7 @@ import 'package:geo_ad/admin/admin_users_screen.dart';
 import 'package:geo_ad/admin/admin_widgets.dart';
 import 'package:geo_ad/shared/branch_status.dart';
 
-// The admin's own home: five tabs, opens on التقارير. One app bar with
+// The admin's own home: six tabs, opens on التقارير. One app bar with
 // the tab's title and sign out. Every 10 seconds it counts the open
 // disputes for the red badge (the admin gets no banner).
 class AdminHomeScreen extends StatefulWidget {
@@ -31,6 +32,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     'النزاعات',
     'المستخدمون',
     'الإعلانات',
+    'التصنيفات',
   ];
 
   final _db = Supabase.instance.client;
@@ -107,6 +109,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
           const AdminUsersScreen(),
           const AdminAdsScreen(),
+          const AdminCategoriesScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -136,6 +139,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           const NavigationDestination(
             icon: Icon(Icons.campaign),
             label: 'الإعلانات',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.category),
+            label: 'التصنيفات',
           ),
         ],
       ),
